@@ -62,6 +62,27 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const mobile = form.mobile?.trim() ?? "";
+
+    if (mobile && !/^[6-9]\d{9}$/.test(mobile)) {
+      toast.error("Please enter a valid 10-digit mobile number");
+      return;
+    }
+    const password = form.password?.trim() ?? "";
+
+    if (password.length < 8) {
+      toast.error("Password must be at least 8 characters long");
+      return;
+    }
+    const strongPassword =
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
+    if (!strongPassword.test(password)) {
+      toast.error(
+        "Password must contain uppercase, lowercase, number and special character",
+      );
+      return;
+    }
     if (!form.first_name.trim()) {
       toast.error("Please enter first name");
       return;
@@ -187,9 +208,15 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
                 Mobile Number
               </label>
               <input
-                type="text"
-                value={form.mobile}
-                onChange={(e) => set("mobile", e.target.value)}
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                value={form.mobile ?? ""}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, "").slice(0, 10);
+                  set("mobile", value);
+                }}
+                placeholder="Enter 10-digit mobile number"
                 className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
               />
             </div>
