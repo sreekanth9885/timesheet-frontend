@@ -28,7 +28,7 @@ export interface ProjectFormData {
   client_name: string;
   status: ProjectStatus;
   priority: ProjectPriority;
-  budget_hours: number;
+  budget_hours: number | "";
   estimated_hours: number;
   start_date: string | null;
   end_date: string | null;

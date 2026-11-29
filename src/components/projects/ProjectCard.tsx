@@ -10,9 +10,16 @@ interface Props {
   isAdmin: boolean;
   onEdit: (p: Project) => void;
   onManageTeam: (p: Project) => void;
+  onDelete: (p: Project) => void;
 }
 
-export function ProjectCard({ project, isAdmin, onEdit, onManageTeam }: Props) {
+export function ProjectCard({
+  project,
+  isAdmin,
+  onEdit,
+  onManageTeam,
+  onDelete,
+}: Props) {
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex flex-col transition-transform hover:-translate-y-1">
       <div className="flex justify-between mb-4">
@@ -70,6 +77,12 @@ export function ProjectCard({ project, isAdmin, onEdit, onManageTeam }: Props) {
               className="px-2.5 py-1 text-xs rounded-md border border-gray-200 hover:bg-gray-50"
             >
               Edit
+            </button>
+            <button
+              onClick={() => onDelete(project)}
+              className="px-2.5 py-1 text-xs rounded-md border border-gray-200 hover:bg-gray-50"
+            >
+              Delete
             </button>
           </div>
         )}

@@ -12,6 +12,7 @@ interface Props {
   onPageSizeChange: (s: number) => void;
   onEdit: (p: Project) => void;
   onManageTeam: (p: Project) => void;
+  onDelete: (p: Project) => void;
 }
 
 export function ProjectGrid({
@@ -24,6 +25,7 @@ export function ProjectGrid({
   onPageSizeChange,
   onEdit,
   onManageTeam,
+  onDelete,
 }: Props) {
   if (total === 0) {
     return (
@@ -46,6 +48,7 @@ export function ProjectGrid({
             isAdmin={isAdmin}
             onEdit={onEdit}
             onManageTeam={onManageTeam}
+            onDelete={onDelete}
           />
         ))}
       </div>

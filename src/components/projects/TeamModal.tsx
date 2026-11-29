@@ -42,7 +42,9 @@ export function TeamModal({ open, project, onClose }: Props) {
   if (!open || !project) return null;
 
   const available = allEmployees.filter(
-    (e) => !allocated.some((a) => a.id === e.id),
+    (e) =>
+      e.status?.toLowerCase() === "active" &&
+      !allocated.some((a) => a.id === e.id),
   );
 
   const handleAllocate = async () => {

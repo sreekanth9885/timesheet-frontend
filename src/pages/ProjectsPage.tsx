@@ -63,14 +63,31 @@ export default function ProjectsPage() {
 
   const handleDelete = async (p: Project) => {
     if (!confirm("Are you sure you want to delete this project?")) return;
+
     try {
       await deleteProject(p.id).unwrap();
       toast.success("Project deleted successfully");
     } catch (err) {
-      const msg =
-        (err as { data?: { message?: string } })?.data?.message ??
-        "Failed to delete project";
-      toast.error(msg);
+      const error = err as {
+        data?: {
+          message?: string;
+          error?: string;
+        };
+      };
+
+      const message = error?.data?.message ?? error?.data?.error ?? "";
+
+      if (
+        message.includes("foreign key constraint") ||
+        message.includes("Cannot delete or update a parent row")
+      ) {
+        toast.error(
+          "This project cannot be deleted because timesheet entries are associated with it.",
+        );
+        return;
+      }
+
+      toast.error(message || "Failed to delete project. Please try again.");
     }
   };
 
@@ -105,6 +122,7 @@ export default function ProjectsPage() {
         onPageSizeChange={changePageSize}
         onEdit={handleEdit}
         onManageTeam={handleManageTeam}
+        onDelete={handleDelete}
       />
     ) : (
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">

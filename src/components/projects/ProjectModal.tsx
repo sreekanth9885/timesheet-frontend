@@ -96,6 +96,13 @@ export function ProjectModal({ open, project, onClose }: Props) {
       toast.error("Please enter project name");
       return;
     }
+    if (
+      !Number.isFinite(Number(form.budget_hours)) ||
+      Number(form.budget_hours) <= 0
+    ) {
+      toast.error("Budget hours must be positive");
+      return;
+    }
     try {
       if (isEdit && project) {
         // project_code is disabled on edit — omit it from the payload
@@ -243,9 +250,14 @@ export function ProjectModal({ open, project, onClose }: Props) {
               </label>
               <input
                 type="number"
+                step="any"
+                min="0.01"
                 value={form.budget_hours}
                 onChange={(e) =>
-                  set("budget_hours", Number(e.target.value) || 0)
+                  set(
+                    "budget_hours",
+                    e.target.value === "" ? "" : Number(e.target.value),
+                  )
                 }
                 className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
               />
