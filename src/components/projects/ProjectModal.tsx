@@ -46,7 +46,6 @@ const fromProject = (p: Project): ProjectFormData => ({
 });
 const PROJECT_CODE_RE = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/; // no leading/trailing/consecutive hyphens
 const PROJECT_CODE_MAX = 30;
-const BUDGET_MAX = 100000;
 /** Uppercase, hyphens-only, no consecutive hyphens, capped at PROJECT_CODE_MAX. */
 const sanitizeProjectCode = (raw: string) =>
   raw
