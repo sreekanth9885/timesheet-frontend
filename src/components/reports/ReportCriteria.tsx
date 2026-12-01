@@ -1,3 +1,4 @@
+// src/components/reports/ReportCriteria.tsx
 import type { ReportType } from "../../types/reportTypes";
 import { REPORT_CONFIGS, REPORT_TYPE_ORDER } from "../../config/reportConfigs";
 
@@ -6,6 +7,7 @@ interface Props {
   startDate: string;
   endDate: string;
   isFetching: boolean;
+  dateError?: string | null; // ⬅️ NEW
   onReportTypeChange: (t: ReportType) => void;
   onStartDateChange: (v: string) => void;
   onEndDateChange: (v: string) => void;
@@ -17,6 +19,7 @@ export function ReportCriteria({
   startDate,
   endDate,
   isFetching,
+  dateError = null,
   onReportTypeChange,
   onStartDateChange,
   onEndDateChange,
@@ -49,8 +52,11 @@ export function ReportCriteria({
           <input
             type="date"
             value={startDate}
+            max={endDate || undefined} /* ⬅️ can't pick start > end */
             onChange={(e) => onStartDateChange(e.target.value)}
-            className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
+            className={`w-full border rounded-md px-3 py-2 text-sm ${
+              dateError ? "border-red-400" : "border-gray-200"
+            }`}
           />
         </div>
 
@@ -59,10 +65,16 @@ export function ReportCriteria({
           <input
             type="date"
             value={endDate}
+            min={startDate || undefined} /* ⬅️ can't pick end < start */
             onChange={(e) => onEndDateChange(e.target.value)}
-            className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
+            className={`w-full border rounded-md px-3 py-2 text-sm ${
+              dateError ? "border-red-400" : "border-gray-200"
+            }`}
           />
         </div>
+
+        {/* ⬇️ NEW: inline error message */}
+        {dateError && <p className="text-xs text-red-600 -mt-2">{dateError}</p>}
 
         <button
           onClick={onRun}

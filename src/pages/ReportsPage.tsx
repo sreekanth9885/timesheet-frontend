@@ -15,7 +15,12 @@ import { SimplePieChart } from "../components/reports/SimplePieChart";
 import { ReportTable } from "../components/reports/ReportTable";
 
 const todayISO = () => new Date().toISOString().split("T")[0];
-
+function validateDateRange(start: string, end: string): string | null {
+  if (start && end && start > end) {
+    return "Start Date cannot be later than End Date";
+  }
+  return null;
+}
 export default function ReportsPage() {
   const [reportType, setReportType] = useState<ReportType>("employee");
   const [startDate, setStartDate] = useState("");
@@ -39,15 +44,28 @@ export default function ReportsPage() {
   const barValues = bar.values.length ? bar.values : [0];
   const pieLabels = pie.labels.length ? pie.labels : ["None"];
   const pieValues = pie.values.length ? pie.values : [1];
+  const dateError = validateDateRange(startDate, endDate);
 
   // ── Handlers ────────────────────────────────────────────────────────────
   const handleTypeChange = (t: ReportType) => {
     setReportType(t);
-    setApplied({ reportType: t, start_date: startDate, end_date: endDate });
+    if (dateError) {
+      // Don't auto-apply invalid dates to the new report — clear them
+      // so the new report still loads, and warn the user once.
+      setApplied({ reportType: t, start_date: "", end_date: "" });
+      toast.error(dateError);
+    } else {
+      setApplied({ reportType: t, start_date: startDate, end_date: endDate });
+    }
     setPage(1);
   };
 
   const handleRun = () => {
+    // ⬇️ NEW: block submission with a clear toast
+    if (dateError) {
+      toast.error(dateError);
+      return;
+    }
     setApplied({
       reportType,
       start_date: startDate,
@@ -108,6 +126,7 @@ export default function ReportsPage() {
           reportType={reportType}
           startDate={startDate}
           endDate={endDate}
+          dateError={dateError}
           isFetching={isFetching}
           onReportTypeChange={handleTypeChange}
           onStartDateChange={setStartDate}
