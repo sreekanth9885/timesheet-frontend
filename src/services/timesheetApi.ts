@@ -57,7 +57,18 @@ export const timesheetApi = createApi({
       transformResponse: (res: ApiResponse<TimesheetEntry[]>) => res.data || [],
       providesTags: ["Timesheets"],
     }),
-
+    // ---- Date-range query (reuses existing backend /my/history) ----
+    getMyEntries: builder.query<
+      TimesheetEntry[],
+      { start_date: string; end_date: string }
+    >({
+      query: ({ start_date, end_date }) => ({
+        url: "/timesheets/my/history",
+        params: { start_date, end_date },
+      }),
+      transformResponse: (res: ApiResponse<TimesheetEntry[]>) => res.data || [],
+      providesTags: ["Timesheets"],
+    }),
     // ---- Timesheet Mutations ----
     createTimesheet: builder.mutation<TimesheetEntry, CreateTimesheetDto>({
       query: (body) => ({
@@ -99,6 +110,7 @@ export const {
   useGetTasksQuery,
   useGetMyTodayTimesheetsQuery,
   useGetMyWeekTimesheetsQuery,
+  useGetMyEntriesQuery,
   useCreateTimesheetMutation,
   useUpdateTimesheetMutation,
   useDeleteTimesheetMutation,

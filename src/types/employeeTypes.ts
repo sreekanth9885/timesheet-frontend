@@ -33,9 +33,10 @@ export interface EmployeeFormData {
 
 export interface EmployeeQueryParams {
   search?: string;
-  department_id?: string;
+  department_id?: string | number;
   status?: string;
   limit?: number;
+  unassigned?: boolean;
 }
 
 export interface EmployeeFilters {

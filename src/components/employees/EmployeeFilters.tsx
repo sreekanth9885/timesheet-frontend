@@ -1,5 +1,6 @@
 import type { Department } from "../../types/departmentTypes";
 import type { EmployeeFilters as Filters } from "../../types/employeeTypes";
+import { UNASSIGNED_DEPT } from "./constant";
 
 interface Props {
   filters: Filters;
@@ -35,6 +36,7 @@ export function EmployeeFilters({ filters, departments, onChange }: Props) {
         onChange={(e) => onChange({ department_id: e.target.value })}
       >
         <option value="">All Departments</option>
+        <option value={UNASSIGNED_DEPT}>Unassigned</option>
         {departments.map((d) => (
           <option key={d.id} value={d.id}>
             {d.name}

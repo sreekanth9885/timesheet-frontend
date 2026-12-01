@@ -1,28 +1,15 @@
 // src/components/timesheets/WeeklySummary.tsx
 import { useMemo } from "react";
 import type { TimesheetEntry } from "../../types/timesheet";
+import { getWeekDays, toDateKey } from "../../utils/date";
 
 interface WeeklySummaryProps {
   weekEntries: TimesheetEntry[];
   dailyTarget?: number;
+  selectedDate?: string | null;
+  onDayClick?: (iso: string) => void;
 }
 
-const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-const toLocalISO = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
-
-/** Normalize any API date → YYYY-MM-DD using local getters. */
-const toDateKey = (value: string | null | undefined): string => {
-  if (!value) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? "" : toLocalISO(d);
-};
-
-/** Fallback hours calc if `total_hours` is ever null. */
 const entryHours = (e: TimesheetEntry): number => {
   if (e.total_hours != null) return Number(e.total_hours) || 0;
   if (e.start_time && e.end_time) {
@@ -35,32 +22,12 @@ const entryHours = (e: TimesheetEntry): number => {
   return 0;
 };
 
-const getWeekDates = (anchorISO?: string) => {
-  const [y, m, d] = (anchorISO || toLocalISO(new Date()))
-    .split("-")
-    .map(Number);
-  const anchor = new Date(y, m - 1, d);
-  const dow = anchor.getDay();
-  const mondayOffset = dow === 0 ? -6 : 1 - dow;
-  return Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(y, m - 1, d + mondayOffset + i);
-    return {
-      iso: toLocalISO(day),
-      label: DAY_LABELS[i],
-      dateLabel: day.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      }),
-    };
-  });
-};
-
 const WeeklySummary = ({
   weekEntries = [],
   dailyTarget = 8,
+  selectedDate = null,
+  onDayClick,
 }: WeeklySummaryProps) => {
-  const todayISO = toLocalISO(new Date());
-
   const { days, weekTotal, weekTarget } = useMemo(() => {
     const hoursByDate: Record<string, number> = {};
     for (const e of weekEntries) {
@@ -69,13 +36,9 @@ const WeeklySummary = ({
       hoursByDate[iso] = (hoursByDate[iso] || 0) + entryHours(e);
     }
 
-    const dates = getWeekDates();
-    const days = dates.map((d) => ({
+    const days = getWeekDays().map((d) => ({
       ...d,
       hours: hoursByDate[d.iso] || 0,
-      isToday: d.iso === todayISO,
-      isFuture: d.iso > todayISO,
-      isWeekend: d.label === "Sat" || d.label === "Sun",
     }));
 
     return {
@@ -83,7 +46,7 @@ const WeeklySummary = ({
       weekTotal: days.reduce((s, d) => s + d.hours, 0),
       weekTarget: dailyTarget * 5,
     };
-  }, [weekEntries, dailyTarget, todayISO]);
+  }, [weekEntries, dailyTarget]);
 
   const pct = Math.min((weekTotal / weekTarget) * 100, 100);
   const isOver = weekTotal > weekTarget;
@@ -127,34 +90,53 @@ const WeeklySummary = ({
         {days.map((d) => {
           const met = d.hours >= dailyTarget;
           const hasHours = d.hours > 0;
+          const isSelected = selectedDate === d.iso;
+
           return (
-            <div
+            <button
               key={d.iso}
-              className={`flex justify-between items-center px-3.5 py-2.5 rounded-lg transition-all ${
-                d.isToday
-                  ? "bg-blue-50 border border-blue-300"
-                  : d.isWeekend
-                    ? "bg-gray-50/60 border border-gray-100"
-                    : "bg-gray-50 border border-gray-100"
-              }`}
+              type="button"
+              onClick={() => onDayClick?.(d.iso)}
+              disabled={!onDayClick}
+              aria-pressed={isSelected}
+              title={
+                onDayClick
+                  ? `Show ${d.label}, ${d.dateLabel} entries`
+                  : undefined
+              }
+              className={`w-full flex justify-between items-center px-3.5 py-2.5 rounded-lg transition-all text-left ${
+                isSelected
+                  ? "bg-blue-100 border-2 border-blue-500 ring-2 ring-blue-300 shadow-sm"
+                  : d.isToday
+                    ? "bg-blue-50 border border-blue-300"
+                    : d.isWeekend
+                      ? "bg-gray-50/60 border border-gray-100"
+                      : "bg-gray-50 border border-gray-100"
+              } ${onDayClick ? "cursor-pointer hover:shadow-sm hover:border-blue-300" : ""}`}
             >
               <div className="flex items-center gap-2.5">
                 <div
                   className={`w-2 h-2 rounded-full ${
-                    d.isToday
-                      ? "bg-blue-600"
-                      : met
-                        ? "bg-green-500"
-                        : hasHours
-                          ? "bg-blue-400"
-                          : d.isFuture
-                            ? "bg-gray-200"
-                            : "bg-gray-300"
+                    isSelected
+                      ? "bg-blue-700"
+                      : d.isToday
+                        ? "bg-blue-600"
+                        : met
+                          ? "bg-green-500"
+                          : hasHours
+                            ? "bg-blue-400"
+                            : d.isFuture
+                              ? "bg-gray-200"
+                              : "bg-gray-300"
                   }`}
                 />
                 <span
                   className={`text-sm ${
-                    d.isToday ? "font-bold text-blue-700" : "text-gray-700"
+                    isSelected
+                      ? "font-bold text-blue-800"
+                      : d.isToday
+                        ? "font-bold text-blue-700"
+                        : "text-gray-700"
                   }`}
                 >
                   {d.label}
@@ -163,18 +145,20 @@ const WeeklySummary = ({
               </div>
               <span
                 className={`text-sm font-bold ${
-                  d.isToday
-                    ? "text-blue-700"
-                    : met
-                      ? "text-green-600"
-                      : hasHours
-                        ? "text-gray-800"
-                        : "text-gray-300"
+                  isSelected
+                    ? "text-blue-800"
+                    : d.isToday
+                      ? "text-blue-700"
+                      : met
+                        ? "text-green-600"
+                        : hasHours
+                          ? "text-gray-800"
+                          : "text-gray-300"
                 }`}
               >
                 {hasHours ? `${d.hours.toFixed(1)}h` : "–"}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>

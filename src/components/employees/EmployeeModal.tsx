@@ -69,19 +69,21 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
       return;
     }
     const password = form.password?.trim() ?? "";
+    const shouldValidatePassword = !isEdit || password.length > 0;
 
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters long");
-      return;
-    }
-    const strongPassword =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-
-    if (!strongPassword.test(password)) {
-      toast.error(
-        "Password must contain uppercase, lowercase, number and special character",
-      );
-      return;
+    if (shouldValidatePassword) {
+      if (password.length < 8) {
+        toast.error("Password must be at least 8 characters long");
+        return;
+      }
+      const strongPassword =
+        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+      if (!strongPassword.test(password)) {
+        toast.error(
+          "Password must contain uppercase, lowercase, number and special character",
+        );
+        return;
+      }
     }
     if (!form.first_name.trim()) {
       toast.error("Please enter first name");

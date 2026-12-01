@@ -1,4 +1,5 @@
-import { useState } from "react";
+// src/pages/EmployeesPage.tsx
+import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
 import { useEmployeeFilters } from "../hooks/useEmployeeFilters";
@@ -11,6 +12,17 @@ import { EmployeeFilters } from "../components/employees/EmployeeFilters";
 import { EmployeeTable } from "../components/employees/EmployeeTable";
 import { EmployeeModal } from "../components/employees/EmployeeModal";
 import { useGetDepartmentsQuery } from "../services/departmentsApi";
+import { UNASSIGNED_DEPT } from "../components/employees/constant";
+
+/**
+ * True only when department_id is a real, positive ID.
+ * Returns false for null / undefined / 0 / "" / "0" / NaN — all forms of
+ * "unassigned" that older data or FK defaults may have produced.
+ */
+const hasAssignedDepartment = (e: Employee): boolean => {
+  const n = Number(e.department_id);
+  return Number.isFinite(n) && n > 0;
+};
 
 export default function EmployeesPage() {
   const [page, setPage] = useState(1);
@@ -21,16 +33,31 @@ export default function EmployeesPage() {
 
   const { filters, update } = useEmployeeFilters(() => setPage(1));
 
-  // Server-side filtering (matches the original behaviour)
+  // ── Translate the UI sentinel → API-safe params ─────────────────────
+  const isUnassigned = filters.department_id === UNASSIGNED_DEPT;
+  const numericDeptId =
+    !isUnassigned && filters.department_id
+      ? Number(filters.department_id) || undefined
+      : undefined;
+
   const {
-    data: employees = [],
+    data: rawEmployees = [],
     isLoading,
     isError,
   } = useGetEmployeeDirectoryQuery({
     search: filters.search || undefined,
-    department_id: filters.department_id || undefined,
+    department_id: numericDeptId,
+    // NOTE: backend must use the same rule as hasAssignedDepartment()
+    // (department_id IS NULL OR = 0 OR = '') before re-enabling this flag.
+    unassigned: isUnassigned || undefined,
     status: filters.status || undefined,
   });
+
+  // Client-side safety net — robust to 0 / "" / null / undefined.
+  const employees = useMemo(() => {
+    if (!isUnassigned) return rawEmployees;
+    return rawEmployees.filter((e) => !hasAssignedDepartment(e));
+  }, [rawEmployees, isUnassigned]);
 
   const { data: departments = [] } = useGetDepartmentsQuery();
   const [terminateEmployee] = useTerminateEmployeeMutation();
@@ -65,7 +92,6 @@ export default function EmployeesPage() {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
@@ -93,7 +119,6 @@ export default function EmployeesPage() {
         </button>
       </div>
 
-      {/* Card */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <EmployeeFilters
           filters={filters}
@@ -108,6 +133,10 @@ export default function EmployeesPage() {
         ) : isError ? (
           <div className="text-center py-12 text-red-500">
             Failed to load employees from server.
+          </div>
+        ) : employees.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            No employees match the current filters.
           </div>
         ) : (
           <EmployeeTable

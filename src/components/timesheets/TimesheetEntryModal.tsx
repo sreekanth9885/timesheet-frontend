@@ -11,6 +11,12 @@ import {
   useUpdateTimesheetMutation,
 } from "../../services/timesheetApi";
 import { useGetProjectsQuery } from "../../services/projectsApi";
+import {
+  calcHours,
+  entryHours,
+  exceedsMaxHours,
+  MAX_DAILY_HOURS,
+} from "../../utils/timesheet";
 
 interface TimesheetEntryModalProps {
   isOpen: boolean;
@@ -158,11 +164,11 @@ function DailyHoursForm({
     task_id: null,
     start_time: "09:00",
     end_time: "18:00",
-    break_minutes: 30,
+    break_minutes: 60, // ← 60 min (standard 1h lunch)
     description: "",
     work_summary: "",
   });
-  const [breakMinutesInput, setBreakMinutesInput] = useState("30");
+  const [breakMinutesInput, setBreakMinutesInput] = useState("60");
 
   useEffect(() => {
     if (entry) {
@@ -172,11 +178,11 @@ function DailyHoursForm({
         task_id: entry.task_id ?? null,
         start_time: entry.start_time || "09:00",
         end_time: entry.end_time || "18:00",
-        break_minutes: entry.break_minutes ?? 30,
+        break_minutes: entry.break_minutes ?? 60,
         description: entry.description || "",
         work_summary: entry.work_summary || entry.description || "",
       });
-      setBreakMinutesInput(String(entry.break_minutes ?? 30));
+      setBreakMinutesInput(String(entry.break_minutes ?? 60));
     }
   }, [entry]);
 
@@ -184,7 +190,30 @@ function DailyHoursForm({
     key: K,
     value: CreateTimesheetDto[K],
   ) => setForm((p) => ({ ...p, [key]: value }));
+  const { data: weekEntries = [] } = useGetMyWeekTimesheetsQuery({
+    date: form.date,
+  });
 
+  const existingDayTotal = useMemo(() => {
+    return weekEntries
+      .filter((e) => {
+        const iso = e.date.split("T")[0];
+        if (iso !== form.date) return false;
+        if (isEdit && entry && e.id === entry.id) return false; // exclude self
+        return true;
+      })
+      .reduce((sum, e) => sum + entryHours(e), 0);
+  }, [weekEntries, form.date, isEdit, entry]);
+
+  // Live preview of the hours this form would add
+  const previewNewHours = useMemo(
+    () =>
+      calcHours(form.start_time, form.end_time, Number(breakMinutesInput) || 0),
+    [form.start_time, form.end_time, breakMinutesInput],
+  );
+
+  const previewTotal = existingDayTotal + previewNewHours;
+  const willExceed = previewNewHours > 0 && exceedsMaxHours(previewTotal);
   const submit = async () => {
     const breakMinutes = Number(breakMinutesInput);
     if (breakMinutesInput === "" || !Number.isInteger(breakMinutes)) {
@@ -202,7 +231,15 @@ function DailyHoursForm({
     ) {
       return toast.error("Please fill in all required fields");
     }
-
+    if (exceedsMaxHours(previewTotal)) {
+      return toast.error(
+        `Daily limit is ${MAX_DAILY_HOURS}h — ` +
+          `existing ${existingDayTotal.toFixed(1)}h + ` +
+          `this entry ${previewNewHours.toFixed(1)}h = ` +
+          `${previewTotal.toFixed(1)}h. ` +
+          `Reduce the duration or split across days.`,
+      );
+    }
     const payload: CreateTimesheetDto = {
       ...form,
       break_minutes: breakMinutes,
@@ -340,7 +377,13 @@ function DailyHoursForm({
           className={inputClass}
         />
       </div>
-
+      {willExceed && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+          Exceeds {MAX_DAILY_HOURS}h daily limit: {existingDayTotal.toFixed(1)}h
+          already logged + {previewNewHours.toFixed(1)}h new ={" "}
+          {previewTotal.toFixed(1)}h total.
+        </div>
+      )}
       <div className="flex justify-end gap-3 pt-2">
         <button
           onClick={onClose}
@@ -439,8 +482,10 @@ function WeeklyHoursForm({ onClose }: { onClose: () => void }) {
       if (!Number.isFinite(h) || h <= 0) {
         return toast.error(`${d.label}: hours must be greater than 0`);
       }
-      if (h > 12) {
-        return toast.error(`${d.label}: max 12h per day`);
+      if (exceedsMaxHours(h)) {
+        return toast.error(
+          `${d.label}: max ${MAX_DAILY_HOURS}h per day (got ${h}h)`,
+        );
       }
     }
 

@@ -2,23 +2,31 @@
 interface TimesheetStatsProps {
   totalHours: number;
   target?: number;
+  label?: string;
+  dateLabel?: string;
 }
 
-const TimesheetStats = ({ totalHours, target = 8 }: TimesheetStatsProps) => {
+const TimesheetStats = ({
+  totalHours,
+  target = 8,
+  label = "Today's Logged Hours",
+  dateLabel,
+}: TimesheetStatsProps) => {
   const progress = Math.min((totalHours / target) * 100, 100);
   const isOvertime = totalHours > target;
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
       <div className="flex justify-between items-center mb-4">
-        <h3 className="text-base font-semibold text-gray-800">
-          Today's Logged Hours
-        </h3>
+        <div>
+          <h3 className="text-base font-semibold text-gray-800">{label}</h3>
+          {dateLabel && (
+            <p className="text-xs text-gray-500 mt-0.5">{dateLabel}</p>
+          )}
+        </div>
         <div className="text-right">
           <div
-            className={`text-2xl font-bold ${
-              isOvertime ? "text-amber-500" : "text-gray-800"
-            }`}
+            className={`text-2xl font-bold ${isOvertime ? "text-amber-500" : "text-gray-800"}`}
           >
             {totalHours.toFixed(1)}h{" "}
             <span className="text-sm text-gray-500 font-normal">
