@@ -1,7 +1,12 @@
+// src/components/overtime/OvertimeClaimModal.tsx
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useCreateOvertimeMutation } from "../../services/overtimeApi";
-import { todayISO } from "../../utils/overtimeHelpers";
+import {
+  MAX_PROOF_SIZE_MB,
+  todayISO,
+  validateProofFile,
+} from "../../utils/overtimeHelpers";
 
 interface Props {
   open: boolean;
@@ -9,10 +14,11 @@ interface Props {
 }
 
 export function OvertimeClaimModal({ open, onClose }: Props) {
-  const [date, setDate] = useState(todayISO);
+  const [date, setDate] = useState(todayISO());
   const [extraHours, setExtraHours] = useState<string>("");
   const [reason, setReason] = useState("");
   const [proof, setProof] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const [createOvertime, { isLoading }] = useCreateOvertimeMutation();
 
@@ -22,18 +28,47 @@ export function OvertimeClaimModal({ open, onClose }: Props) {
       setExtraHours("");
       setReason("");
       setProof(null);
+      setFileError(null);
     }
   }, [open]);
 
   if (!open) return null;
 
+  const today = todayISO();
+  const isFutureDate = date > today;
+
+  const handleFilePick = (file: File | null) => {
+    setFileError(null);
+    if (!file) return setProof(null);
+    const check = validateProofFile(file);
+    if (!check.ok) {
+      setProof(null);
+      setFileError(check.error ?? "Invalid file");
+      toast.error(check.error ?? "Invalid file");
+      return;
+    }
+    setProof(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!date) return toast.error("Please select a date");
+    if (date > today)
+      return toast.error("Cannot claim overtime for future dates");
+
     const hours = parseFloat(extraHours);
-    if (!date || !hours || hours <= 0 || !reason.trim()) {
-      toast.error("Please enter date, extra hours, and reason");
-      return;
+    if (!Number.isFinite(hours) || hours <= 0)
+      return toast.error("Extra hours must be greater than 0");
+    if (hours > 12) return toast.error("Extra hours cannot exceed 12");
+    if (!reason.trim()) return toast.error("Please enter a reason");
+
+    if (proof) {
+      const check = validateProofFile(proof);
+      if (!check.ok) {
+        setFileError(check.error ?? "Invalid file");
+        return toast.error(check.error ?? "Invalid file");
+      }
     }
 
     const fd = new FormData();
@@ -69,6 +104,7 @@ export function OvertimeClaimModal({ open, onClose }: Props) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {/* Date */}
           <div>
             <label className="block text-sm font-medium mb-1">
               Overtime Date <span className="text-red-500">*</span>
@@ -76,12 +112,21 @@ export function OvertimeClaimModal({ open, onClose }: Props) {
             <input
               type="date"
               value={date}
+              max={today}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
+              className={`w-full border rounded-md px-3 py-2 text-sm ${
+                isFutureDate ? "border-red-400" : "border-gray-200"
+              }`}
               required
             />
+            {isFutureDate && (
+              <p className="text-xs text-red-600 mt-1">
+                Cannot claim overtime for future dates.
+              </p>
+            )}
           </div>
 
+          {/* Hours */}
           <div>
             <label className="block text-sm font-medium mb-1">
               Extra Hours Claimed <span className="text-red-500">*</span>
@@ -91,14 +136,15 @@ export function OvertimeClaimModal({ open, onClose }: Props) {
               step="0.5"
               min="0.5"
               max="12"
-              placeholder="e.g. 2.5"
               value={extraHours}
               onChange={(e) => setExtraHours(e.target.value)}
+              placeholder="e.g. 2.5"
               className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
               required
             />
           </div>
 
+          {/* Reason */}
           <div>
             <label className="block text-sm font-medium mb-1">
               Reason &amp; Justification <span className="text-red-500">*</span>
@@ -107,25 +153,35 @@ export function OvertimeClaimModal({ open, onClose }: Props) {
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain the business need or client escalation that required overtime..."
               className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
               required
             />
           </div>
 
+          {/* Proof */}
           <div>
             <label className="block text-sm font-medium mb-1">
-              Attach Proof Document (Image or PDF)
+              Attach Proof (Image or PDF, ≤ {MAX_PROOF_SIZE_MB} MB)
             </label>
             <input
               type="file"
-              accept="image/*,.pdf,.doc,.docx"
-              onChange={(e) => setProof(e.target.files?.[0] ?? null)}
-              className="w-full text-sm border border-gray-200 rounded-md px-2 py-1.5 file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200"
+              accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+              onChange={(e) => handleFilePick(e.target.files?.[0] ?? null)}
+              className="w-full text-sm border border-gray-200 rounded-md px-2 py-1.5"
             />
-            <div className="text-xs text-gray-500 mt-1">
-              Upload approval email, ticket screenshot, or deployment logs.
-            </div>
+            {fileError && (
+              <p className="text-xs text-red-600 mt-1">{fileError}</p>
+            )}
+            {!fileError && proof && (
+              <p className="text-xs text-green-600 mt-1">
+                ✓ {proof.name} ({(proof.size / (1024 * 1024)).toFixed(2)} MB)
+              </p>
+            )}
+            {!fileError && !proof && (
+              <div className="text-xs text-gray-500 mt-1">
+                Upload approval email, ticket screenshot, or deployment logs.
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
@@ -138,10 +194,10 @@ export function OvertimeClaimModal({ open, onClose }: Props) {
             </button>
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || isFutureDate}
               className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              Submit Overtime Claim
+              {isLoading ? "Submitting..." : "Submit Overtime Claim"}
             </button>
           </div>
         </form>
