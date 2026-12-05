@@ -22,8 +22,10 @@ export default function AuditLogsPage() {
       const matchesSearch =
         !q ||
         l.action?.toLowerCase().includes(q) ||
-        l.table_name?.toLowerCase().includes(q) ||
-        l.first_name?.toLowerCase().includes(q);
+        l.entity_type?.toLowerCase().includes(q) ||
+        l.first_name?.toLowerCase().includes(q) ||
+        l.last_name?.toLowerCase().includes(q) ||
+        l.email?.toLowerCase().includes(q);
       const matchesAction = !filters.action || l.action === filters.action;
       return matchesSearch && matchesAction;
     });
