@@ -1,0 +1,483 @@
+/* src/pages/Home/home.css
+   Everything is scoped to `.marketing` so it can never leak into
+   the Tailwind-driven parts of the app (AppLayout, Sidebar, pages). */
+
+.marketing {
+  --ink: #14132e;
+  --muted: #595b73;
+  --purple: #6515ad;
+  --blue: #0865c5;
+  --gradient: linear-gradient(105deg, #6515ad, #4432b8, #0865c5);
+
+  min-height: 100vh;
+  background: #fff;
+  color: var(--ink);
+  font:
+    16px/1.6 system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.marketing *,
+.marketing *::before,
+.marketing *::after {
+  box-sizing: border-box;
+}
+
+.marketing a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.marketing :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.marketing .wrap {
+  width: min(1180px, 92%);
+  margin-inline: auto;
+}
+
+/* ── Header ─────────────────────────────────────────── */
+.marketing header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: #fff;
+  border-bottom: 1px solid #eeedf5;
+}
+
+.marketing nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 80px;
+}
+
+.marketing .logo {
+  width: 150px;
+  height: auto;
+  display: block;
+}
+.marketing .navlinks {
+  display: flex;
+  gap: 30px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.marketing .navlinks a:hover {
+  color: var(--purple);
+}
+
+.marketing .menu {
+  display: none;
+  position: relative;
+  margin-left: auto;
+}
+.marketing .menu-toggle {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  background: #fff;
+  border: 1px solid #ddd8ec;
+  border-radius: 8px;
+  padding: 8px 14px;
+  color: var(--ink);
+}
+.marketing .mobile-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #eeedf5;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px #21134a1f;
+}
+.marketing .mobile-menu a {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.marketing .mobile-menu a:hover {
+  background: #f4f0ff;
+}
+
+/* ── Buttons ────────────────────────────────────────── */
+.marketing .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gradient);
+  color: #fff;
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+.marketing .btn:hover {
+  transform: translateY(-2px);
+}
+.marketing .btn.small {
+  padding: 10px 18px;
+  font-size: 14px;
+}
+.marketing .btn.outline {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid #aaa4c8;
+}
+.marketing .btn.white {
+  background: #fff;
+  color: #29145e;
+  flex-shrink: 0;
+}
+
+/* ── Hero ───────────────────────────────────────────── */
+.marketing .hero {
+  padding: 90px 0;
+  background:
+    radial-gradient(ellipse at 95% 20%, #d8c5ff 0, transparent 55%),
+    linear-gradient(180deg, #fff, #f7f4ff);
+}
+
+.marketing .split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+
+.marketing .eyebrow {
+  display: inline-block;
+  background: #eee7ff;
+  color: #5922a5;
+  border-radius: 30px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.marketing h1 {
+  font-size: clamp(42px, 5vw, 68px);
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+  margin: 24px 0;
+}
+
+.marketing em {
+  font-style: normal;
+  color: var(--purple);
+  background: var(--gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.marketing .lead {
+  font-size: 19px;
+  color: var(--muted);
+}
+.marketing p {
+  color: var(--muted);
+}
+.marketing .actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+
+/* ── Dashboard illustration ─────────────────────────── */
+.marketing .dashboard {
+  display: grid;
+  grid-template-columns: 24% 76%;
+  border: 7px solid #202038;
+  border-radius: 18px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 24px 60px #30206a30;
+  font-size: 12px;
+  min-width: 0;
+}
+.marketing .dashboard aside {
+  background: #191831;
+  color: #ddd;
+  padding: 14px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.marketing .dashboard aside img {
+  width: 100%;
+  background: #fff;
+  padding: 4px;
+  border-radius: 4px;
+}
+.marketing .dashboard aside b {
+  background: #6533c5;
+  padding: 6px;
+  border-radius: 5px;
+  color: #fff;
+}
+.marketing .dashmain {
+  padding: 18px;
+  background: #f7f7fb;
+  min-width: 0;
+}
+.marketing .dashmain > strong {
+  font-size: 17px;
+}
+.marketing .dashmain small {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.marketing .metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.marketing .metrics div,
+.marketing .chart,
+.marketing .insight {
+  background: #fff;
+  border: 1px solid #e8e5f0;
+  border-radius: 8px;
+  padding: 10px;
+}
+.marketing .metrics b {
+  display: block;
+  font-size: clamp(12px, 1.5vw, 21px);
+}
+.marketing .chart {
+  margin: 12px 0;
+}
+.marketing .chart svg {
+  display: block;
+  width: 100%;
+}
+.marketing .insight {
+  background: #eee8ff;
+  color: #5323a5;
+}
+
+/* ── Industries strip ───────────────────────────────── */
+.marketing .industries {
+  text-align: center;
+  background: #f7f7fb;
+  padding: 24px;
+  font-size: 14px;
+}
+.marketing .industries div div {
+  font-weight: 650;
+  color: var(--ink);
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* ── Sections ───────────────────────────────────────── */
+.marketing .section {
+  padding: 54px 0;
+}
+
+.marketing h2 {
+  font-size: clamp(27px, 3vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  margin: 0 0 14px;
+}
+
+.marketing #product,
+.marketing #workflow,
+.marketing #ai {
+  scroll-margin-top: 96px;
+}
+
+.marketing #product h2,
+.marketing .sub,
+.marketing .workflow {
+  text-align: center;
+}
+
+.marketing h3 {
+  margin: 12px 0 4px;
+}
+.marketing article p,
+.marketing .steps p {
+  margin: 0;
+}
+
+.marketing .cards,
+.marketing .steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 30px;
+}
+
+.marketing article {
+  border: 1px solid #e6e2f1;
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 8px 24px #21134a08;
+}
+
+.marketing .feature-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #eee7ff;
+  color: #6524c1;
+}
+.marketing .feature-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ── Workflow ───────────────────────────────────────── */
+.marketing .workflow {
+  background: #f5f2ff;
+  border-radius: 24px;
+  padding: 36px 24px;
+}
+.marketing .steps {
+  grid-template-columns: repeat(4, 1fr);
+}
+.marketing .step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #eee7ff;
+  color: #6524c1;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+/* ── AI panel ───────────────────────────────────────── */
+.marketing .ai-panel {
+  background: linear-gradient(135deg, #201044, #4a22a4);
+  border-radius: 24px;
+  padding: 30px;
+  color: #fff;
+  box-shadow: 0 20px 40px #40208a22;
+}
+.marketing .ai-panel span {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.marketing .ai-panel p,
+.marketing .ai-panel div {
+  background: #fff;
+  color: #21134a;
+  padding: 14px;
+  border-radius: 12px;
+}
+.marketing .ai-panel div {
+  background: #e4d9ff;
+  margin-left: 24px;
+}
+
+/* ── CTA ────────────────────────────────────────────── */
+.marketing .cta {
+  background: var(--gradient);
+  color: #fff;
+  padding: 36px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.marketing .cta h2 {
+  margin: 0 0 6px;
+}
+.marketing .cta p {
+  color: #eee;
+  margin: 0;
+}
+
+/* ── Footer ─────────────────────────────────────────── */
+.marketing footer {
+  border-top: 1px solid #e8e5ef;
+  padding: 32px 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.marketing footer a:hover {
+  color: var(--purple);
+}
+.marketing footer small {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* ── Responsive ─────────────────────────────────────── */
+@media (max-width: 800px) {
+  .marketing .split {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .marketing .hero {
+    padding: 52px 0;
+  }
+  .marketing .navlinks {
+    display: none;
+  }
+  .marketing .menu {
+    display: block;
+  }
+  .marketing .cards {
+    grid-template-columns: 1fr;
+  }
+  .marketing .steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .marketing .cta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .marketing .section {
+    padding: 34px 0;
+  }
+  .marketing .logo {
+    width: 120px;
+  }
+  .marketing nav {
+    gap: 12px;
+  }
+  .marketing .dashboard {
+    max-width: 580px;
+  }
+  .marketing .industries span[aria-hidden="true"] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing .btn {
+    transition: none;
+  }
+}

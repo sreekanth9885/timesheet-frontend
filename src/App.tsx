@@ -1,4 +1,4 @@
-// src/App.tsx
+// src/App.tsx  (updated routing)
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -23,13 +23,21 @@ import OrganizationApprovals from "./pages/superadmin/OrganizationApprovals";
 
 import { selectUser } from "./features/auth/authSlice";
 import { useDocumentTitle } from "./hooks/useDocumentTitle";
+import HomePage from "./pages/homepage/HomePage";
 
-function RootRedirect() {
+/**
+ * "/" is public: guests get the marketing home page,
+ * authenticated users are sent straight to their workspace.
+ */
+function RootRoute() {
   const user = useSelector(selectUser);
+
+  if (!user) return <HomePage />;
+
   return (
     <Navigate
       to={
-        user?.role === "super_admin"
+        user.role === "super_admin"
           ? "/super-admin/organizations"
           : "/dashboard"
       }
@@ -40,17 +48,17 @@ function RootRedirect() {
 
 function App() {
   useDocumentTitle();
+
   return (
     <BrowserRouter>
       <Routes>
         {/* ─── Public ─────────────────────────────────────── */}
+        <Route path="/" element={<RootRoute />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
         {/* ─── Authenticated shell (sidebar layout) ───────── */}
         <Route element={<ProtectedRoute />}>
-          <Route index element={<RootRedirect />} />
-
           <Route element={<AppLayout />}>
             {/* Super-admin-only page — nested inside the layout */}
             <Route element={<ProtectedRoute requiredRole="super_admin" />}>

@@ -1,13 +1,82 @@
+// src/pages/Login.tsx
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import toast from "react-hot-toast";
+
 import { useLoginMutation, api } from "../services/api";
 import { setCredentials } from "../features/auth/authSlice";
 import type { User } from "../types";
+import AuthLayout from "../layouts/AuthLayout";
+
+const MailIcon = () => (
+  <svg
+    className="auth-input-icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+);
+
+const LockIcon = () => (
+  <svg
+    className="auth-input-icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="4" y="10" width="16" height="10" rx="2" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+
+const EyeIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+const EyeOffIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M3 3l18 18" />
+    <path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1" />
+    <path d="M6.2 6.2A17.7 17.7 0 0 0 2 12s3.5 7 10 7a10.9 10.9 0 0 0 4.2-.8" />
+    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+  </svg>
+);
+
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -23,7 +92,6 @@ const Login = () => {
 
       const { token, user } = response.data;
 
-      // ✅ Annotated so TS keeps the literal union (no widening to `string`)
       const role: User["role"] =
         user.role_id === 1
           ? "super_admin"
@@ -31,7 +99,6 @@ const Login = () => {
             ? "admin"
             : "employee";
 
-      // ✅ Annotated so the whole object matches `User`
       const normalizedUser: User = {
         ...user,
         name:
@@ -52,69 +119,64 @@ const Login = () => {
       toast.error(err?.data?.message || err?.message || "Login failed");
     }
   };
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-8">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-800 mb-2">
-            Timesheet System
-          </h1>
-          <p className="text-sm text-gray-500">
-            Sign in with your email and password
-          </p>
-        </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email Address
-            </label>
+  return (
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to your Fintrin workspace."
+    >
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <div className="auth-field">
+          <label htmlFor="email">Email address</label>
+          <div className="auth-input">
+            <MailIcon />
             <input
+              id="email"
               type="email"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-              placeholder="Enter your email address"
+              placeholder="you@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="username"
             />
           </div>
+        </div>
 
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Password
-            </label>
+        <div className="auth-field">
+          <label htmlFor="password">Password</label>
+          <div className="auth-input">
+            <LockIcon />
             <input
-              type="password"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              id="password"
+              type={showPassword ? "text" : "password"}
               placeholder="Enter your password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
             />
+            <button
+              type="button"
+              className="auth-input-toggle"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+            </button>
           </div>
+        </div>
 
-          <button
-            type="submit"
-            className="w-full py-3 text-base font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-            disabled={isLoading}
-          >
-            {isLoading ? "Signing in..." : "Sign In"}
-          </button>
-        </form>
+        <button type="submit" className="auth-submit" disabled={isLoading}>
+          {isLoading ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
 
-        <p className="text-center text-sm text-gray-600 mt-6">
-          Don't have an account?{" "}
-          <Link
-            to="/register"
-            className="text-blue-600 font-medium hover:underline"
-          >
-            Register your organization
-          </Link>
-        </p>
-      </div>
-    </div>
+      <p className="auth-switch">
+        Don’t have an account?{" "}
+        <Link to="/register">Register your organization</Link>
+      </p>
+    </AuthLayout>
   );
 };
 
