@@ -22,7 +22,7 @@ import {
   getWeekStartISO,
   toDateKey,
 } from "../utils/date";
-
+import { useGetSettingsQuery } from "../services/settingsApi";
 const Timesheets = () => {
   const today = getTodayISO();
 
@@ -68,7 +68,14 @@ const Timesheets = () => {
     () => displayEntries.filter((e) => e.status === "draft"),
     [displayEntries],
   );
+  const { data: settings } = useGetSettingsQuery();
 
+  // Fall back to 8 only if settings haven't loaded yet or the key is missing.
+  const targetHours = useMemo(() => {
+    const raw = settings?.working_hours_per_day;
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : 8;
+  }, [settings]);
   // ---- Handlers ----
   const handleRangeChange = (start: string, end: string) => {
     setSelectedDate(null);
@@ -169,7 +176,7 @@ const Timesheets = () => {
         <div className="space-y-6">
           <TimesheetStats
             totalHours={totalHours}
-            target={8}
+            target={targetHours}
             label={selectedDate ? "Selected Day Hours" : "Total Logged Hours"}
             dateLabel={
               selectedDate ? formatDisplayDate(selectedDate) : undefined

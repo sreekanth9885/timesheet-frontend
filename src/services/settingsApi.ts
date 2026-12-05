@@ -25,29 +25,14 @@ export const settingsApi = api.injectEndpoints({
      * invalidatesTags auto-refetches getSettings after success.
      */
     saveSettings: builder.mutation<void, SettingsPayload>({
-      async queryFn(payload, _api, _extraOptions, baseQuery) {
-        const entries = Object.entries(payload) as Array<
-          [string, string | undefined]
-        >;
-
-        const requests = entries
-          .filter(([, value]) => value !== undefined)
-          .map(([key, value]) =>
-            baseQuery({
-              url: `/settings/${key}`,
-              method: "PUT",
-              body: { setting_value: value },
-            }),
-          );
-
-        const results = await Promise.all(requests);
-        const failure = results.find((r) => "error" in r);
-        if (failure && "error" in failure) {
-          return { error: failure.error };
-        }
-        return { data: undefined };
-      },
-      invalidatesTags: ["Settings"],
+      query: (payload) => ({
+        url: "/settings", // PUT /api/settings  (bulk)
+        method: "PUT",
+        body: payload,
+      }),
+      // "TimesheetStats" is the tag your timesheets "today" query uses —
+      // confirm the exact name below and match it on both sides.
+      invalidatesTags: ["Settings", "Timesheets"],
     }),
   }),
 });

@@ -50,7 +50,7 @@ const Header = ({ onOpenMobileSidebar }: HeaderProps) => {
         </button>
 
         {/* Search */}
-        <div className="flex-1 max-w-md relative">
+        {/* <div className="flex-1 max-w-md relative">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <svg
               className="w-5 h-5 text-gray-400"
@@ -81,7 +81,7 @@ const Header = ({ onOpenMobileSidebar }: HeaderProps) => {
               transition-all
             "
           />
-        </div>
+        </div> */}
       </div>
 
       {/* Actions */}

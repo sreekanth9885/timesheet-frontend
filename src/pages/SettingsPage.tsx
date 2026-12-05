@@ -8,6 +8,65 @@ import {
 import type { SettingsForm, SettingsPayload } from "../types/settingsTypes";
 import { DEFAULT_FORM, SETTING_FIELDS } from "../config/settingFields";
 import { SettingField } from "../components/settings/SettingField";
+const CROSS_FIELD_RULES: Array<{
+  aKey: string;
+  bKey: string;
+  test: (a: number, b: number) => boolean;
+  message: string;
+}> = [
+  {
+    aKey: "max_hours_per_day",
+    bKey: "working_hours_per_day", // was: standard_hours_per_day
+    test: (a, b) => a < b,
+    message:
+      "Max allowed hours per day cannot be less than standard working hours.",
+  },
+  {
+    aKey: "overtime_threshold", // was: overtime_threshold_hours
+    bKey: "max_hours_per_day",
+    test: (a, b) => a > b,
+    message:
+      "Overtime trigger threshold cannot exceed max allowed hours per day.",
+  },
+];
+
+function validateForm(form: SettingsForm): string[] {
+  const errors: string[] = [];
+
+  const bySettingKey: Record<string, number | undefined> = {};
+  for (const field of SETTING_FIELDS) {
+    const raw = form[field.formKey];
+    const num = Number(raw);
+    const valid = raw !== "" && Number.isFinite(num);
+    bySettingKey[field.settingKey] = valid ? num : undefined;
+
+    if (!valid) {
+      errors.push(`${field.label} must be a number.`);
+      continue;
+    }
+    if (num <= 0) {
+      errors.push("Hours must be greater than zero.");
+      continue;
+    }
+    if (num > 24) {
+      errors.push(
+        field.settingKey === "max_hours_per_day"
+          ? "Max allowed hours per day cannot exceed 24 hours."
+          : `${field.label} cannot exceed 24 hours.`,
+      );
+    }
+  }
+
+  for (const rule of CROSS_FIELD_RULES) {
+    const a = bySettingKey[rule.aKey];
+    const b = bySettingKey[rule.bKey];
+    if (a != null && b != null && rule.test(a, b)) {
+      errors.push(rule.message);
+    }
+  }
+
+  return errors;
+}
 
 export default function SettingsPage() {
   const [form, setForm] = useState<SettingsForm>(DEFAULT_FORM);
@@ -16,11 +75,6 @@ export default function SettingsPage() {
   const { data: settings, isLoading, isError } = useGetSettingsQuery();
   const [saveSettings, { isLoading: saving }] = useSaveSettingsMutation();
 
-  /**
-   * Sync form ← server whenever the server data changes, but only while
-   * the user hasn't typed anything (dirty = false). Prevents clobbering
-   * edits when RTK Query refetches in the background.
-   */
   useEffect(() => {
     if (dirty || !settings) return;
     const next = { ...DEFAULT_FORM };
@@ -36,6 +90,13 @@ export default function SettingsPage() {
   };
 
   const handleSave = async () => {
+    /* Client-side validation — same rules as the backend */
+    const errors = validateForm(form);
+    if (errors.length) {
+      toast.error(errors[0]);
+      return;
+    }
+
     const payload: SettingsPayload = {};
     for (const field of SETTING_FIELDS) {
       payload[field.settingKey] = form[field.formKey];
@@ -43,16 +104,16 @@ export default function SettingsPage() {
 
     try {
       await saveSettings(payload).unwrap();
-      setDirty(false); // allow the invalidation-triggered refetch to re-sync
+      setDirty(false);
       toast.success("System settings saved successfully!");
     } catch (err) {
+      const data = (err as { data?: { message?: string; errors?: string[] } })
+        ?.data;
       const msg =
-        (err as { data?: { message?: string } })?.data?.message ??
-        "Failed to save settings";
+        data?.errors?.[0] ?? data?.message ?? "Failed to save settings";
       toast.error(msg);
     }
   };
-
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
