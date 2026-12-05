@@ -21,7 +21,7 @@ import {
   getClientPublicKey,
   decryptProjectData,
 } from "../utils/projectEncryption";
-
+import { logOut, setAccessToken } from "../features/auth/authSlice";
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 
 /**
@@ -214,13 +214,92 @@ const baseQueryWithProjectDecryption: BaseQueryFn<
   }
 };
 
+let refreshPromise: Promise<string | null> | null = null;
+
+const baseQueryWithReauth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError,
+  {},
+  FetchBaseQueryMeta
+> = async (args, apiContext, extraOptions) => {
+  const requestUrl = typeof args === "string" ? args : args.url;
+
+  let result = await baseQueryWithProjectDecryption(
+    args,
+    apiContext,
+    extraOptions,
+  );
+
+  const isAuthRequest =
+    requestUrl.includes("/auth/login") ||
+    requestUrl.includes("/auth/refresh") ||
+    requestUrl.includes("/auth/logout");
+
+  if (result.error?.status === 401 && !isAuthRequest) {
+    if (!refreshPromise) {
+      refreshPromise = (async () => {
+        try {
+          const refreshResult = await rawBaseQuery(
+            {
+              url: "/auth/refresh",
+              method: "POST",
+              credentials: "include",
+            },
+            apiContext,
+            extraOptions,
+          );
+
+          if (refreshResult.data) {
+            const response = refreshResult.data as {
+              success?: boolean;
+              data?: {
+                token?: string;
+              };
+            };
+
+            const newToken = response.data?.token;
+
+            if (response.success && newToken) {
+              apiContext.dispatch(setAccessToken(newToken));
+              return newToken;
+            }
+          }
+
+          return null;
+        } catch {
+          return null;
+        } finally {
+          refreshPromise = null;
+        }
+      })();
+    }
+
+    const newToken = await refreshPromise;
+
+    if (newToken) {
+      // Retry original API request with new access token.
+      result = await baseQueryWithProjectDecryption(
+        args,
+        apiContext,
+        extraOptions,
+      );
+    } else {
+      // Refresh failed. Clear authentication.
+      apiContext.dispatch(logOut());
+    }
+  }
+
+  return result;
+};
+
 /**
  * Main API service.
  */
 export const api = createApi({
   reducerPath: "api",
 
-  baseQuery: baseQueryWithProjectDecryption,
+  baseQuery: baseQueryWithReauth,
 
   tagTypes: [
     "Auth",
@@ -245,6 +324,7 @@ export const api = createApi({
         url: "/auth/login",
         method: "POST",
         body: credentials,
+        credentials: "include",
       }),
       invalidatesTags: ["Auth"],
     }),
@@ -253,6 +333,7 @@ export const api = createApi({
       query: () => ({
         url: "/auth/logout",
         method: "POST",
+        credentials: "include",
       }),
       invalidatesTags: ["Auth"],
     }),
