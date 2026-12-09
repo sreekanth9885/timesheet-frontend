@@ -149,14 +149,14 @@ const Sidebar = ({
 
   const visibleLinks = links.filter((link) => link.roles.includes(user.role));
 
-  /* Reusable brand mark — clock for super admin, initial for orgs */
+  /* ── Brand mark — white tile with #14176E icon/letter ── */
   const BrandMark = () =>
     brandInitial ? (
-      <div className="w-9 h-9 flex items-center justify-center bg-blue-600 text-white rounded-lg font-bold text-sm shrink-0">
+      <div className="w-9 h-9 flex items-center justify-center bg-white text-[#14176E] rounded-lg font-bold text-sm shrink-0 shadow-sm">
         {brandInitial}
       </div>
     ) : (
-      <div className="p-2 bg-blue-600 text-white rounded-lg shrink-0">
+      <div className="w-9 h-9 flex items-center justify-center bg-white text-[#14176E] rounded-lg shrink-0 shadow-sm">
         <Clock className="w-5 h-5" />
       </div>
     );
@@ -168,14 +168,14 @@ const Sidebar = ({
           ================================ */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
       )}
 
       {/* ================================
-          SIDEBAR
+          SIDEBAR — #14176E base with white text
           ================================ */}
       <aside
         className={`
@@ -184,9 +184,10 @@ const Sidebar = ({
           z-50 lg:z-auto
           h-screen
           flex flex-col
-          bg-white
-          border-r border-gray-200
-          shadow-sm
+          bg-[#14176E]
+          text-white
+          border-r border-white/10
+          shadow-lg
 
           w-64
           ${isCollapsed ? "lg:w-20" : "lg:w-64"}
@@ -203,9 +204,9 @@ const Sidebar = ({
         `}
       >
         {/* ================================
-            SIDEBAR TOP / LOGO AREA
+            HEADER / BRAND AREA
             ================================ */}
-        <div className="h-16 shrink-0 border-b border-gray-100">
+        <div className="h-16 shrink-0 border-b border-white/10">
           {/* DESKTOP HEADER */}
           <div className="hidden lg:flex h-full w-full items-center">
             {isCollapsed ? (
@@ -213,7 +214,7 @@ const Sidebar = ({
                 <button
                   type="button"
                   onClick={onToggleCollapse}
-                  className="w-10 h-10 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                  className="w-10 h-10 flex items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors"
                   aria-label="Expand sidebar"
                   title="Expand sidebar"
                 >
@@ -225,7 +226,7 @@ const Sidebar = ({
                 <div className="flex items-center gap-3 min-w-0">
                   <BrandMark />
                   <span
-                    className="text-xl font-bold text-gray-800 tracking-tight truncate"
+                    className="text-xl font-bold text-white tracking-tight truncate"
                     title={brandName}
                   >
                     {brandName}
@@ -234,7 +235,7 @@ const Sidebar = ({
                 <button
                   type="button"
                   onClick={onToggleCollapse}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors shrink-0"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors shrink-0"
                   aria-label="Collapse sidebar"
                   title="Collapse sidebar"
                 >
@@ -249,7 +250,7 @@ const Sidebar = ({
             <div className="flex items-center gap-3 min-w-0">
               <BrandMark />
               <span
-                className="text-xl font-bold text-gray-800 tracking-tight truncate"
+                className="text-xl font-bold text-white tracking-tight truncate"
                 title={brandName}
               >
                 {brandName}
@@ -258,7 +259,7 @@ const Sidebar = ({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="w-10 h-10 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors"
               aria-label="Close navigation menu"
               title="Close navigation menu"
             >
@@ -270,7 +271,7 @@ const Sidebar = ({
         {/* ================================
             NAVIGATION
             ================================ */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1 sidebar-scroll">
           {visibleLinks.map((link) => (
             <NavLink
               key={link.id}
@@ -284,15 +285,16 @@ const Sidebar = ({
                   min-h-[42px]
                   rounded-lg
                   text-sm
-                  font-medium
-                  transition-colors
+                  font-semibold
+                  transition-all
+                  duration-150
 
                   ${isCollapsed ? "lg:justify-center lg:px-0" : "gap-3 px-3"}
 
                   ${
                     isActive
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                      ? "bg-white text-[#14176E] shadow-md"
+                      : "text-white/80 hover:bg-white/10 hover:text-white"
                   }
                 `
               }

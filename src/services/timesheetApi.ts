@@ -5,6 +5,8 @@ import type {
   TimesheetEntry,
   CreateTimesheetDto,
   ApiResponse,
+  SaveWeekPayload,
+  WeekMeta,
 } from "../types/timesheet";
 import type { Task } from "../types/taskTypes";
 
@@ -16,7 +18,6 @@ export const timesheetApi = createApi({
   baseQuery: fetchBaseQuery({
     baseUrl: API_BASE_URL,
     prepareHeaders: (headers, { getState }) => {
-      // Inject token from Redux state
       const token = (getState() as RootState).auth.token;
       if (token) {
         headers.set("authorization", `Bearer ${token}`);
@@ -27,37 +28,41 @@ export const timesheetApi = createApi({
   }),
   tagTypes: ["Timesheets", "Projects", "Tasks"],
   endpoints: (builder) => ({
-    // ---- Metadata ----
+    /* ── Metadata ── */
     getTasks: builder.query<Task[], void>({
       query: () => "/tasks",
       transformResponse: (res: ApiResponse<Task[]>) => res.data || [],
       providesTags: ["Tasks"],
     }),
 
-    // ---- Timesheet Queries ----
+    /* ── Timesheet queries ── */
     getMyTodayTimesheets: builder.query<TimesheetEntry[], void>({
       query: () => "/timesheets/my/today",
       transformResponse: (res: ApiResponse<TimesheetEntry[]>) => res.data || [],
       providesTags: ["Timesheets"],
     }),
+
     getMyWeekTimesheets: builder.query<
-      TimesheetEntry[],
-      { date?: string } | void
+      { entries: TimesheetEntry[]; meta: WeekMeta },
+      { date: string }
     >({
-      query: (args) => {
-        const date =
-          args && typeof args === "object" && "date" in args
-            ? args.date
-            : undefined;
-        return {
-          url: "/timesheets/my/week",
-          params: date ? { date } : undefined,
-        };
-      },
-      transformResponse: (res: ApiResponse<TimesheetEntry[]>) => res.data || [],
+      query: ({ date }) => ({
+        url: "/timesheets/my/week",
+        params: { date },
+      }),
+      transformResponse: (res: ApiResponse<TimesheetEntry[]>) => ({
+        entries: res.data || [],
+        meta: (res.meta as WeekMeta) || {
+          week_start: "",
+          week_end: "",
+          notes: "",
+          week_status: "draft",
+          submitted_at: null,
+        },
+      }),
       providesTags: ["Timesheets"],
     }),
-    // ---- Date-range query (reuses existing backend /my/history) ----
+
     getMyEntries: builder.query<
       TimesheetEntry[],
       { start_date: string; end_date: string }
@@ -69,7 +74,27 @@ export const timesheetApi = createApi({
       transformResponse: (res: ApiResponse<TimesheetEntry[]>) => res.data || [],
       providesTags: ["Timesheets"],
     }),
-    // ---- Timesheet Mutations ----
+
+    /* ── Bulk save / submit ── */
+    saveWeek: builder.mutation<{ success: boolean }, SaveWeekPayload>({
+      query: (body) => ({
+        url: "/timesheets/bulk",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Timesheets"],
+    }),
+
+    submitWeek: builder.mutation<{ success: boolean }, { week_start: string }>({
+      query: (body) => ({
+        url: "/timesheets/submit-week",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Timesheets"],
+    }),
+
+    /* ── Single-entry mutations (kept for back-compat) ── */
     createTimesheet: builder.mutation<TimesheetEntry, CreateTimesheetDto>({
       query: (body) => ({
         url: "/timesheets",
@@ -78,6 +103,7 @@ export const timesheetApi = createApi({
       }),
       invalidatesTags: ["Timesheets"],
     }),
+
     updateTimesheet: builder.mutation<
       TimesheetEntry,
       { id: number; data: Partial<CreateTimesheetDto> }
@@ -89,6 +115,7 @@ export const timesheetApi = createApi({
       }),
       invalidatesTags: ["Timesheets"],
     }),
+
     deleteTimesheet: builder.mutation<void, number>({
       query: (id) => ({
         url: `/timesheets/${id}`,
@@ -96,6 +123,7 @@ export const timesheetApi = createApi({
       }),
       invalidatesTags: ["Timesheets"],
     }),
+
     submitTimesheet: builder.mutation<void, number>({
       query: (id) => ({
         url: `/timesheets/${id}/submit`,
@@ -111,6 +139,8 @@ export const {
   useGetMyTodayTimesheetsQuery,
   useGetMyWeekTimesheetsQuery,
   useGetMyEntriesQuery,
+  useSaveWeekMutation,
+  useSubmitWeekMutation,
   useCreateTimesheetMutation,
   useUpdateTimesheetMutation,
   useDeleteTimesheetMutation,
