@@ -5,7 +5,6 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   Send,
   Lock,
   PencilLine,
