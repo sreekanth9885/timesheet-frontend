@@ -4,6 +4,8 @@ import type {
   Employee,
   EmployeeFormData,
   EmployeeQueryParams,
+  EmployeeStatus,
+  UpdateEmployeeStatusResponse,
 } from "../types/employeeTypes";
 
 export const employeesApi = api.injectEndpoints({
@@ -43,7 +45,17 @@ export const employeesApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Employees", "Dashboard"],
     }),
-
+    updateEmployeeStatus: builder.mutation<
+      UpdateEmployeeStatusResponse,
+      { id: number; status: EmployeeStatus }
+    >({
+      query: ({ id, status }) => ({
+        url: `/employees/${id}/status`,
+        method: "PUT",
+        body: { status },
+      }),
+      invalidatesTags: ["Employees", "Dashboard"],
+    }),
     terminateEmployee: builder.mutation<void, number>({
       query: (id) => ({ url: `/employees/${id}`, method: "DELETE" }),
       invalidatesTags: ["Employees", "Dashboard"],
@@ -56,4 +68,5 @@ export const {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useTerminateEmployeeMutation,
+  useUpdateEmployeeStatusMutation,
 } = employeesApi;

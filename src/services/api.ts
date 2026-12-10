@@ -9,11 +9,15 @@ import {
 
 import type { RootState } from "../store";
 import type {
+  ChangePasswordRequest,
+  ChangePasswordResponse,
   LoginRequest,
   LoginResponse,
   PendingOrganization,
   RegisterOrganizationRequest,
   RegisterOrganizationResponse,
+  UpdateProfileRequest,
+  UpdateProfileResponse,
   User,
 } from "../types";
 
@@ -406,6 +410,28 @@ export const api = createApi({
       }),
       invalidatesTags: ["Organizations"],
     }),
+    updateProfile: builder.mutation<
+      UpdateProfileResponse,
+      UpdateProfileRequest
+    >({
+      query: (body) => ({
+        url: "/auth/profile",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Auth"],
+    }),
+
+    changePassword: builder.mutation<
+      ChangePasswordResponse,
+      ChangePasswordRequest
+    >({
+      query: (body) => ({
+        url: "/auth/change-password",
+        method: "PUT",
+        body,
+      }),
+    }),
   }),
 });
 
@@ -418,4 +444,6 @@ export const {
   useListPendingOrganizationsQuery,
   useApproveOrganizationMutation,
   useRejectOrganizationMutation,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
 } = api;

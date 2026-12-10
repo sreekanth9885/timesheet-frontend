@@ -2,10 +2,9 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Menu, UserCircle } from "lucide-react";
 import { logOut } from "../features/auth/authSlice";
 import type { RootState } from "../store";
-
 interface HeaderProps {
   onOpenMobileSidebar: () => void;
 }
@@ -163,7 +162,17 @@ const Header = ({ onOpenMobileSidebar }: HeaderProps) => {
 
                   <p className="text-xs text-gray-500 truncate">{user.email}</p>
                 </div>
-
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    navigate("/profile");
+                  }}
+                  className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2"
+                >
+                  <UserCircle className="w-4 h-4" />
+                  My Profile
+                </button>
                 <button
                   type="button"
                   onClick={handleLogout}

@@ -49,3 +49,8 @@ export interface ApiResponse<T> {
   success: boolean;
   data: T;
 }
+export interface UpdateEmployeeStatusResponse {
+  success: boolean;
+  message: string;
+  data: { id: number; status: EmployeeStatus };
+}

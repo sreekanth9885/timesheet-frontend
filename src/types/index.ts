@@ -12,24 +12,20 @@ export interface User extends OrganizationInfo {
   role: "admin" | "employee" | "super_admin";
   status?: string;
 }
-
 export interface LoginRequest {
   email: string;
   password: string;
 }
-
 export interface OrganizationInfo {
   organization_id: number;
   organization_name: string;
   organization_code: string;
 }
-
 export interface LoginResponse {
   success: boolean;
   message: string;
   data: { token: string; user: User };
 }
-
 export interface RegisterOrganizationRequest {
   company_name: string;
   contact_person: string;
@@ -37,20 +33,17 @@ export interface RegisterOrganizationRequest {
   mobile?: string;
   password: string;
 }
-
 export interface RegisterOrganizationResponse {
   success: boolean;
   message: string;
   data: { organization_id: number; admin_user_id: number; status: string };
 }
-
 export type OrganizationStatus =
   | "pending"
   | "active"
   | "rejected"
   | "suspended"
   | "inactive";
-
 export interface PendingOrganization {
   id: number;
   name: string;
@@ -59,14 +52,28 @@ export interface PendingOrganization {
   phone?: string | null;
   status: OrganizationStatus; // ← narrowed from `string`
   created_at: string;
-
-  // Present in GET /super-admin/organizations (all) but not /pending:
   code?: string;
   rejection_reason?: string | null;
-
-  // Present in GET /super-admin/organizations/pending only:
   admin_user_id?: number;
   admin_first_name?: string;
   admin_last_name?: string;
   admin_email?: string;
+}
+export interface UpdateProfileRequest {
+  first_name?: string;
+  last_name?: string;
+  mobile?: string;
+}
+export interface UpdateProfileResponse {
+  success: boolean;
+  message: string;
+  data: User;
+}
+export interface ChangePasswordRequest {
+  oldPassword: string;
+  newPassword: string;
+}
+export interface ChangePasswordResponse {
+  success: boolean;
+  message: string;
 }

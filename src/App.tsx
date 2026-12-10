@@ -24,6 +24,7 @@ import OrganizationApprovals from "./pages/superadmin/OrganizationApprovals";
 import { selectUser } from "./features/auth/authSlice";
 import { useDocumentTitle } from "./hooks/useDocumentTitle";
 import HomePage from "./pages/homepage/HomePage";
+import ProfileSettings from "./pages/ProfileSettings";
 
 /**
  * "/" is public: guests get the marketing home page,
@@ -80,6 +81,7 @@ function App() {
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/auditLogs" element={<AuditLogsPage />} />
+            <Route path="/profile" element={<ProfileSettings />} />
           </Route>
         </Route>
 

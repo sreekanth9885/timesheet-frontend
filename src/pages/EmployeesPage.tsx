@@ -1,39 +1,91 @@
-// src/pages/EmployeesPage.tsx
 import { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import toast from "react-hot-toast";
 
 import { useEmployeeFilters } from "../hooks/useEmployeeFilters";
 import {
   useGetEmployeeDirectoryQuery,
-  useTerminateEmployeeMutation,
+  useUpdateEmployeeStatusMutation,
 } from "../services/employeesApi";
-import type { Employee } from "../types/employeeTypes";
+import type { Employee, EmployeeStatus } from "../types/employeeTypes";
 import { EmployeeFilters } from "../components/employees/EmployeeFilters";
 import { EmployeeTable } from "../components/employees/EmployeeTable";
 import { EmployeeModal } from "../components/employees/EmployeeModal";
 import { useGetDepartmentsQuery } from "../services/departmentsApi";
 import { UNASSIGNED_DEPT } from "../components/employees/constant";
+import type { RootState } from "../store";
+import { ConfirmDialog } from "../components/employees/ConfirmDialog";
 
-/**
- * True only when department_id is a real, positive ID.
- * Returns false for null / undefined / 0 / "" / "0" / NaN — all forms of
- * "unassigned" that older data or FK defaults may have produced.
- */
 const hasAssignedDepartment = (e: Employee): boolean => {
   const n = Number(e.department_id);
   return Number.isFinite(n) && n > 0;
 };
 
+type PendingChange = { employee: Employee; nextStatus: EmployeeStatus } | null;
+
+const buildConfirmCopy = (emp: Employee, next: EmployeeStatus) => {
+  const name = [emp.first_name, emp.last_name].filter(Boolean).join(" ");
+  switch (next) {
+    case "active":
+      return {
+        title:
+          emp.status === "terminated"
+            ? "Reactivate employee?"
+            : "Activate employee?",
+        message: `${name} will be able to log in and use the system again.`,
+        confirmLabel: emp.status === "terminated" ? "Reactivate" : "Activate",
+        variant: "primary" as const,
+      };
+    case "inactive":
+      return {
+        title: "Deactivate employee?",
+        message: `${name} will be signed out and blocked from logging in until reactivated.`,
+        confirmLabel: "Deactivate",
+        variant: "danger" as const,
+      };
+    case "terminated":
+      return {
+        title: "Terminate employee?",
+        message: `${name} will lose access immediately. This is a soft delete — you can reactivate them later if needed.`,
+        confirmLabel: "Terminate",
+        variant: "danger" as const,
+      };
+  }
+};
+
+const getErrorMessage = (err: unknown): string => {
+  const e = err as {
+    data?: {
+      message?: string;
+      dependencies?: { timesheets: number; tasks: number };
+    };
+    error?: string;
+  };
+  if (e?.data?.dependencies) {
+    const { timesheets, tasks } = e.data.dependencies;
+    const parts: string[] = [];
+    if (timesheets)
+      parts.push(
+        `${timesheets} timesheet entr${timesheets === 1 ? "y" : "ies"}`,
+      );
+    if (tasks) parts.push(`${tasks} active task${tasks === 1 ? "" : "s"}`);
+    if (parts.length)
+      return `Cannot terminate: employee has ${parts.join(" and ")}.`;
+  }
+  return e?.data?.message ?? e?.error ?? "Operation failed";
+};
+
 export default function EmployeesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [pendingChange, setPendingChange] = useState<PendingChange>(null);
+
+  const currentUser = useSelector((s: RootState) => s.auth.user);
 
   const { filters, update } = useEmployeeFilters(() => setPage(1));
 
-  // ── Translate the UI sentinel → API-safe params ─────────────────────
   const isUnassigned = filters.department_id === UNASSIGNED_DEPT;
   const numericDeptId =
     !isUnassigned && filters.department_id
@@ -47,20 +99,24 @@ export default function EmployeesPage() {
   } = useGetEmployeeDirectoryQuery({
     search: filters.search || undefined,
     department_id: numericDeptId,
-    // NOTE: backend must use the same rule as hasAssignedDepartment()
-    // (department_id IS NULL OR = 0 OR = '') before re-enabling this flag.
     unassigned: isUnassigned || undefined,
     status: filters.status || undefined,
   });
 
-  // Client-side safety net — robust to 0 / "" / null / undefined.
   const employees = useMemo(() => {
     if (!isUnassigned) return rawEmployees;
     return rawEmployees.filter((e) => !hasAssignedDepartment(e));
   }, [rawEmployees, isUnassigned]);
 
   const { data: departments = [] } = useGetDepartmentsQuery();
-  const [terminateEmployee] = useTerminateEmployeeMutation();
+
+  const [
+    updateStatus,
+    { isLoading: isUpdatingStatus, originalArgs: statusArgs },
+  ] = useUpdateEmployeeStatusMutation();
+
+  /* Per-row pending detection — no extra useState needed. */
+  const pendingStatusId = isUpdatingStatus ? (statusArgs?.id ?? null) : null;
 
   const handleAdd = () => {
     setEditingEmployee(null);
@@ -72,16 +128,25 @@ export default function EmployeesPage() {
     setModalOpen(true);
   };
 
-  const handleTerminate = async (emp: Employee) => {
-    if (!confirm("Are you sure you want to terminate this employee?")) return;
+  const requestStatusChange = (emp: Employee, nextStatus: EmployeeStatus) => {
+    setPendingChange({ employee: emp, nextStatus });
+  };
+
+  const confirmStatusChange = async () => {
+    if (!pendingChange) return;
+    const { employee, nextStatus } = pendingChange;
+    const toastId = toast.loading("Updating status...");
+
     try {
-      await terminateEmployee(emp.id).unwrap();
-      toast.success("Employee terminated successfully");
+      const res = await updateStatus({
+        id: employee.id,
+        status: nextStatus,
+      }).unwrap();
+      toast.success(res.message || "Status updated.", { id: toastId });
     } catch (err) {
-      const msg =
-        (err as { data?: { message?: string } })?.data?.message ??
-        "Failed to terminate employee";
-      toast.error(msg);
+      toast.error(getErrorMessage(err), { id: toastId });
+    } finally {
+      setPendingChange(null);
     }
   };
 
@@ -89,6 +154,10 @@ export default function EmployeesPage() {
     setPageSize(s);
     setPage(1);
   };
+
+  const confirmCopy = pendingChange
+    ? buildConfirmCopy(pendingChange.employee, pendingChange.nextStatus)
+    : null;
 
   return (
     <div className="p-6 space-y-6">
@@ -119,7 +188,7 @@ export default function EmployeesPage() {
         </button>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-visible">
         <EmployeeFilters
           filters={filters}
           departments={departments}
@@ -147,7 +216,10 @@ export default function EmployeesPage() {
             onPageChange={setPage}
             onPageSizeChange={changePageSize}
             onEdit={handleEdit}
-            onTerminate={handleTerminate}
+            onStatusChange={requestStatusChange}
+            isStatusPending={(id) => pendingStatusId === id}
+            isAnyStatusUpdating={isUpdatingStatus}
+            disableStatusFor={(id) => id === currentUser?.id}
           />
         )}
       </div>
@@ -161,6 +233,19 @@ export default function EmployeesPage() {
           setEditingEmployee(null);
         }}
       />
+
+      {confirmCopy && (
+        <ConfirmDialog
+          open
+          title={confirmCopy.title}
+          message={confirmCopy.message}
+          confirmLabel={confirmCopy.confirmLabel}
+          variant={confirmCopy.variant}
+          loading={isUpdatingStatus}
+          onConfirm={confirmStatusChange}
+          onCancel={() => setPendingChange(null)}
+        />
+      )}
     </div>
   );
 }

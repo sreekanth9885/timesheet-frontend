@@ -19,6 +19,7 @@ import {
   ChevronRight,
   X,
   Shield,
+  UserCircle,
 } from "lucide-react";
 
 interface NavItem {
@@ -144,6 +145,13 @@ const Sidebar = ({
       label: "Audit Logs",
       roles: ["admin"],
       icon: <ClipboardList className="w-5 h-5 shrink-0" />,
+    },
+    {
+      id: "profile",
+      path: "/profile",
+      label: "My Profile",
+      roles: ["super_admin", "admin", "employee"],
+      icon: <UserCircle className="w-5 h-5 shrink-0" />,
     },
   ];
 
