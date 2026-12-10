@@ -19,6 +19,7 @@ import {
   Loader2,
   Mail,
   Phone,
+  RotateCcw,
   Save,
   ShieldCheck,
   User as UserIcon,
@@ -86,6 +87,15 @@ const ProfileSettings = () => {
     );
   }, [profile, user]);
 
+  const handleProfileCancel = () => {
+    if (!user) return;
+    setProfile({
+      first_name: user.first_name ?? "",
+      last_name: user.last_name ?? "",
+      mobile: user.mobile ?? "",
+    });
+  };
+
   const handleProfileSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
@@ -130,7 +140,21 @@ const ProfileSettings = () => {
     newPassword: "",
     confirmPassword: "",
   });
-  const [show, setShow] = useState({ old: false, next: false, confirm: false });
+  const [show, setShow] = useState({
+    old: false,
+    next: false,
+    confirm: false,
+  });
+
+  const hasAnyPasswordField =
+    pwd.oldPassword.length > 0 ||
+    pwd.newPassword.length > 0 ||
+    pwd.confirmPassword.length > 0;
+
+  const handlePasswordCancel = () => {
+    setPwd({ oldPassword: "", newPassword: "", confirmPassword: "" });
+    setShow({ old: false, next: false, confirm: false });
+  };
 
   const strength = useMemo(() => {
     const p = pwd.newPassword;
@@ -231,6 +255,8 @@ const ProfileSettings = () => {
     "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none transition focus:ring-2 focus:ring-[#14176E]/30 focus:border-[#14176E]";
   const primaryBtn =
     "inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#14176E] text-white text-sm font-semibold transition-colors hover:bg-[#0f1258] disabled:opacity-50 disabled:cursor-not-allowed";
+  const secondaryBtn =
+    "inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white text-gray-700 border border-gray-300 text-sm font-semibold transition-colors hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed";
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -379,19 +405,34 @@ const ProfileSettings = () => {
               </div>
             </div>
 
-            <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 rounded-b-xl flex justify-end">
-              <button
-                type="submit"
-                disabled={!dirty || isSavingProfile}
-                className={primaryBtn}
-              >
-                {isSavingProfile ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Save className="w-4 h-4" />
-                )}
-                {isSavingProfile ? "Saving..." : "Save Changes"}
-              </button>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-gray-500">
+                {dirty && !isSavingProfile ? "You have unsaved changes" : ""}
+              </span>
+              <div className="flex gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={handleProfileCancel}
+                  disabled={!dirty || isSavingProfile}
+                  className={secondaryBtn}
+                  title="Discard changes"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!dirty || isSavingProfile}
+                  className={primaryBtn}
+                >
+                  {isSavingProfile ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  {isSavingProfile ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
             </div>
           </form>
 
@@ -526,24 +567,41 @@ const ProfileSettings = () => {
               )}
             </div>
 
-            <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 rounded-b-xl flex justify-end">
-              <button
-                type="submit"
-                disabled={
-                  isChangingPassword ||
-                  !pwd.oldPassword ||
-                  !pwd.newPassword ||
-                  !pwd.confirmPassword
-                }
-                className={primaryBtn}
-              >
-                {isChangingPassword ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <KeyRound className="w-4 h-4" />
-                )}
-                {isChangingPassword ? "Updating..." : "Update Password"}
-              </button>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-gray-500">
+                {hasAnyPasswordField && !isChangingPassword
+                  ? "Unsaved password change"
+                  : ""}
+              </span>
+              <div className="flex gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={handlePasswordCancel}
+                  disabled={!hasAnyPasswordField || isChangingPassword}
+                  className={secondaryBtn}
+                  title="Clear password fields"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    isChangingPassword ||
+                    !pwd.oldPassword ||
+                    !pwd.newPassword ||
+                    !pwd.confirmPassword
+                  }
+                  className={primaryBtn}
+                >
+                  {isChangingPassword ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <KeyRound className="w-4 h-4" />
+                  )}
+                  {isChangingPassword ? "Updating..." : "Update Password"}
+                </button>
+              </div>
             </div>
           </form>
         </div>
