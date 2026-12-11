@@ -10,6 +10,7 @@ import {
   PencilLine,
   XCircle,
   AlertCircle,
+  CheckCircle2,
   ShieldCheck,
 } from "lucide-react";
 import {
@@ -26,17 +27,9 @@ import TimesheetGrid from "../components/timesheets/TimesheetGrid";
 import TimesheetDayView from "../components/timesheets/TimesheetDayView";
 import OvertimeEditor from "../components/timesheets/OvertimeEditor";
 import TimesheetCalendar from "../components/timesheets/TimesheetCalendar";
-
+const WEEKLY_TARGET_HOURS = 40;
 type ViewMode = "week" | "day";
 
-/* ────────────────────────────────────────────────────────────────
-   Week status derived from the API:
-     "draft"     → green   · PencilLine  (editable)
-     "submitted" → blue    · Send        (locked, awaiting approval)
-     "approved"  → emerald · ShieldCheck (locked, final)
-     "rejected"  → red     · XCircle     (locked, needs fix)
-     "partial"   → amber   · AlertCircle (some entries locked, some draft)
-   ──────────────────────────────────────────────────────────────── */
 type DisplayStatus =
   | "draft"
   | "submitted"
@@ -64,11 +57,13 @@ const STATUS_META: Record<
     footerIconClass: "text-green-600",
   },
   submitted: {
-    label: "Submitted",
+    /* BUG_TMS_008 — communicate clearly that submitted is still editable */
+    label: "Submitted · Editable",
     bgClass: "bg-blue-100",
     textClass: "text-blue-700",
     Icon: Send,
-    footerText: "Submitted — awaiting manager approval.",
+    footerText:
+      "Submitted — you can still edit until your manager approves or rejects it.",
     footerIconClass: "text-blue-600",
   },
   approved: {
@@ -84,7 +79,8 @@ const STATUS_META: Record<
     bgClass: "bg-red-100",
     textClass: "text-red-700",
     Icon: XCircle,
-    footerText: "This timesheet was rejected. Please contact your manager.",
+    footerText:
+      "This timesheet was rejected and locked. Contact your manager to reopen it.",
     footerIconClass: "text-red-600",
   },
   partial: {
@@ -147,26 +143,20 @@ const Timesheets = () => {
   }, [currentWeekStart]);
 
   /* ────────────────────────────────────────────────────────────────
-     🔒 DEFENSIVE LOCK CHECK — unchanged.
-     Lock only when the server explicitly says the week is non-draft,
-     OR every single entry is non-draft.
+     🐛 BUG_TMS_008 FIX — submitted is editable.
+     Lock only on approved or rejected (at either week- or entry-level).
      ──────────────────────────────────────────────────────────────── */
   const isLocked = useMemo(() => {
-    if (weekStatus && weekStatus !== "draft") return true;
-    if (
-      weekEntries.length > 0 &&
-      !weekEntries.some((e: any) => !e.status || e.status === "draft")
-    ) {
-      return true;
-    }
-    return false;
+    // Week-level terminal state
+    if (weekStatus === "approved" || weekStatus === "rejected") return true;
+
+    // Entry-level terminal state
+    const statuses = weekEntries.map((e: any) => e.status || "draft");
+    return statuses.some((s) => s === "approved" || s === "rejected");
   }, [weekEntries, weekStatus]);
 
   /* ────────────────────────────────────────────────────────────────
-     🎨 DYNAMIC STATUS — picks the most significant status.
-     Priority: rejected > approved > submitted > partial > draft.
-     Combines week-level status (from meta) AND entry-level statuses,
-     so it works whether the backend sends meta.week_status or not.
+     Dynamic badge — priority: rejected > approved > submitted > partial > draft
      ──────────────────────────────────────────────────────────────── */
   const displayStatus: DisplayStatus = useMemo(() => {
     const statuses: string[] = weekEntries.map((e: any) => e.status || "draft");
@@ -193,6 +183,7 @@ const Timesheets = () => {
   }, [weekEntries, weekStatus]);
 
   const statusMeta = STATUS_META[displayStatus];
+  const isSubmitted = displayStatus === "submitted";
 
   const dailyTotals = useMemo(() => calculateDailyTotals(gridData), [gridData]);
 
@@ -200,7 +191,9 @@ const Timesheets = () => {
     () => calculateOvertime(dailyTotals),
     [dailyTotals],
   );
-
+  // 🐛 BUG_TMS_009 — weekly target gate
+  const remainingHours = Math.max(0, WEEKLY_TARGET_HOURS - totalHours);
+  const meetsWeeklyTarget = totalHours >= WEEKLY_TARGET_HOURS;
   const calendarDays = useMemo(() => {
     const year = calendarMonth.getFullYear();
     const month = calendarMonth.getMonth();
@@ -400,7 +393,11 @@ const Timesheets = () => {
       return updated;
     });
     setActiveOvertime(null);
-    toast.success("Overtime description saved — hit Save Draft to persist");
+    toast.success(
+      isSubmitted
+        ? "Overtime description saved — hit “Update Submission” to persist"
+        : "Overtime description saved — hit Save Draft to persist",
+    );
   };
 
   const handleCancelOtDescription = () => {
@@ -442,12 +439,11 @@ const Timesheets = () => {
           </div>
 
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-[#14176E]">
                 Weekly Timesheet
               </h1>
 
-              {/* ── Dynamic status badge ── */}
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-full ${statusMeta.bgClass} ${statusMeta.textClass}`}
               >
@@ -619,8 +615,31 @@ const Timesheets = () => {
 
       <footer className="flex flex-wrap items-center justify-between gap-4 mt-4">
         <div className="flex items-center gap-2 text-xs text-gray-600">
-          <statusMeta.Icon size={17} className={statusMeta.footerIconClass} />
-          {statusMeta.footerText}
+          {isLocked ? (
+            <>
+              <statusMeta.Icon
+                size={17}
+                className={statusMeta.footerIconClass}
+              />
+              {statusMeta.footerText}
+            </>
+          ) : !meetsWeeklyTarget ? (
+            <>
+              <AlertCircle size={17} className="text-amber-600" />
+              <span>
+                <strong className="text-amber-700">
+                  {remainingHours.toFixed(2)}h
+                </strong>{" "}
+                remaining to reach the {WEEKLY_TARGET_HOURS}h weekly target (
+                {totalHours.toFixed(2)} / {WEEKLY_TARGET_HOURS}h).
+              </span>
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={17} className="text-green-600" />
+              All {totalHours.toFixed(2)}h logged and ready to submit.
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -629,16 +648,35 @@ const Timesheets = () => {
             disabled={isLocked || isProcessing}
             className="px-5 py-2.5 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
           >
-            {isProcessing ? "Saving..." : "Save Draft"}
+            {isProcessing
+              ? "Saving..."
+              : isSubmitted
+                ? "Save Changes"
+                : "Save Draft"}
           </button>
 
           <button
             onClick={() => save(true)}
-            disabled={isLocked || isProcessing || totalHours === 0}
-            className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#14176E] hover:bg-[#0F1254] rounded-lg shadow-sm disabled:opacity-50"
+            disabled={
+              isLocked || isProcessing || !meetsWeeklyTarget || totalHours === 0
+            }
+            title={
+              !isLocked && !meetsWeeklyTarget
+                ? `Add ${remainingHours.toFixed(2)}h more to enable submission`
+                : undefined
+            }
+            className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#14176E] hover:bg-[#0F1254] rounded-lg shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Send size={14} />
-            {isProcessing ? "Submitting..." : "Submit Timesheet"}
+            {isProcessing
+              ? isSubmitted
+                ? "Updating..."
+                : "Submitting..."
+              : !isLocked && !meetsWeeklyTarget
+                ? `Need ${remainingHours.toFixed(2)}h More`
+                : isSubmitted
+                  ? "Update Submission"
+                  : "Submit Timesheet"}
           </button>
         </div>
       </footer>
