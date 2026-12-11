@@ -23,6 +23,8 @@ interface Props {
   onHoursChange: (rowIndex: number, colIndex: number, value: string) => void;
 }
 
+const DAILY_REGULAR_HOURS = 8;
+
 export default function TimesheetGrid({
   rows,
   weekDates,
@@ -158,7 +160,6 @@ export default function TimesheetGrid({
                       </div>
                     </div>
                   </td>
-
                   {row.hours.map((hours, colIndex) => (
                     <td
                       key={colIndex}
@@ -174,18 +175,8 @@ export default function TimesheetGrid({
                         onChange={(event) =>
                           onHoursChange(rowIndex, colIndex, event.target.value)
                         }
-                        className={`w-[43px] sm:w-[48px] h-[29px] text-center rounded-md border text-xs font-medium outline-none focus:ring-2 focus:ring-[#14176E]/30 disabled:bg-gray-100 ${
-                          hours > 8
-                            ? "border-amber-400 bg-amber-50 text-amber-900"
-                            : "border-gray-200 bg-white text-gray-800"
-                        }`}
+                        className="w-[43px] sm:w-[48px] h-[29px] text-center rounded-md border border-gray-200 bg-white text-xs font-medium text-gray-800 outline-none focus:ring-2 focus:ring-[#14176E]/30 disabled:bg-gray-100"
                       />
-
-                      {hours > 8 && (
-                        <div className="text-[9px] text-amber-600 mt-0.5 font-semibold">
-                          +{(hours - 8).toFixed(2)} OT
-                        </div>
-                      )}
                     </td>
                   ))}
 
@@ -219,41 +210,48 @@ export default function TimesheetGrid({
                 Total Hours
               </td>
 
-              {dailyTotals.map((hours, index) => (
-                <td
-                  key={index}
-                  className="p-2 border-t border-[#e6e2ef] align-top"
-                >
-                  <div className="font-bold text-[#14176E]">
-                    {hours.toFixed(2)}
-                  </div>
+              {dailyTotals.map((hours, index) => {
+                const regular = Math.min(hours, DAILY_REGULAR_HOURS);
+                const overtime = Math.max(0, hours - DAILY_REGULAR_HOURS);
+                const hasOvertime = overtime > 0;
 
-                  {hours > 8 && (
-                    <>
-                      <div className="text-[9px] text-amber-600 font-normal">
-                        +{(hours - 8).toFixed(2)} OT
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onEditOvertime(index)}
-                        disabled={isLocked}
-                        title={
-                          overtimeDescriptions[index]
-                            ? `OT: ${overtimeDescriptions[index]}`
-                            : "Add overtime description"
-                        }
-                        className={`mt-1 max-w-[58px] mx-auto block text-[8px] truncate rounded px-1 py-0.5 transition-colors disabled:opacity-50 ${
-                          overtimeDescriptions[index]
-                            ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                            : "bg-red-100 text-red-600 hover:bg-red-200 font-semibold"
-                        }`}
-                      >
-                        {overtimeDescriptions[index] || "⚠ Add OT"}
-                      </button>
-                    </>
-                  )}
-                </td>
-              ))}
+                return (
+                  <td
+                    key={index}
+                    className="p-2 border-t border-[#e6e2ef] align-top"
+                  >
+                    <div className="font-bold text-[#14176E]">
+                      {hours.toFixed(2)}
+                    </div>
+
+                    {hasOvertime && (
+                      <>
+                        <div className="text-[9px] text-amber-600 font-semibold mt-0.5">
+                          {Number(regular.toFixed(2))} +{" "}
+                          {Number(overtime.toFixed(2))} OT
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onEditOvertime(index)}
+                          disabled={isLocked}
+                          title={
+                            overtimeDescriptions[index]
+                              ? `OT: ${overtimeDescriptions[index]}`
+                              : "Add overtime description"
+                          }
+                          className={`mt-1 max-w-[58px] mx-auto block text-[8px] truncate rounded px-1 py-0.5 transition-colors disabled:opacity-50 ${
+                            overtimeDescriptions[index]
+                              ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                              : "bg-red-100 text-red-600 hover:bg-red-200 font-semibold"
+                          }`}
+                        >
+                          {overtimeDescriptions[index] || "⚠ Add OT"}
+                        </button>
+                      </>
+                    )}
+                  </td>
+                );
+              })}
 
               <td className="p-2 font-bold text-[#14176E] border-t border-[#e6e2ef]">
                 {dailyTotals.reduce((sum, value) => sum + value, 0).toFixed(2)}
