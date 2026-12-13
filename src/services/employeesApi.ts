@@ -1,3 +1,4 @@
+// src/services/employeesApi.ts
 import { api } from "../services/api";
 import type {
   ApiResponse,
@@ -22,12 +23,12 @@ export const employeesApi = api.injectEndpoints({
       },
     ),
 
-    // getDepartments: builder.query<Department[], void>({
-    //   query: () => "/departments",
-    //   transformResponse: (res: ApiResponse<Department[]>) =>
-    //     res?.success && res.data ? res.data : [],
-    //   providesTags: ["Departments"],
-    // }),
+    // 🔥 ADDED: Fetch a single employee for the profile view
+    getEmployeeById: builder.query<Employee, number>({
+      query: (id) => `/employees/${id}`,
+      transformResponse: (res: ApiResponse<Employee>) => res.data,
+      providesTags: (result, error, id) => [{ type: "Employees", id }],
+    }),
 
     createEmployee: builder.mutation<Employee, EmployeeFormData>({
       query: (body) => ({ url: "/employees", method: "POST", body }),
@@ -45,6 +46,7 @@ export const employeesApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Employees", "Dashboard"],
     }),
+
     updateEmployeeStatus: builder.mutation<
       UpdateEmployeeStatusResponse,
       { id: number; status: EmployeeStatus }
@@ -56,6 +58,7 @@ export const employeesApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Employees", "Dashboard"],
     }),
+
     terminateEmployee: builder.mutation<void, number>({
       query: (id) => ({ url: `/employees/${id}`, method: "DELETE" }),
       invalidatesTags: ["Employees", "Dashboard"],
@@ -65,6 +68,7 @@ export const employeesApi = api.injectEndpoints({
 
 export const {
   useGetEmployeeDirectoryQuery,
+  useGetEmployeeByIdQuery, // 🔥 Export the new hook
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useTerminateEmployeeMutation,

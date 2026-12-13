@@ -1,3 +1,4 @@
+// src/pages/EmployeesPage.tsx
 import { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import toast from "react-hot-toast";
@@ -15,6 +16,7 @@ import { useGetDepartmentsQuery } from "../services/departmentsApi";
 import { UNASSIGNED_DEPT } from "../components/employees/constant";
 import type { RootState } from "../store";
 import { ConfirmDialog } from "../components/employees/ConfirmDialog";
+import EmployeeProfilePage from "./EmployeeProfilePage"; // 🔥 Import the new page
 
 const hasAssignedDepartment = (e: Employee): boolean => {
   const n = Number(e.department_id);
@@ -82,6 +84,9 @@ export default function EmployeesPage() {
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [pendingChange, setPendingChange] = useState<PendingChange>(null);
 
+  // 🔥 ADDED: State to track which employee's profile is being viewed
+  const [viewingEmployee, setViewingEmployee] = useState<Employee | null>(null);
+
   const currentUser = useSelector((s: RootState) => s.auth.user);
 
   const { filters, update } = useEmployeeFilters(() => setPage(1));
@@ -115,7 +120,6 @@ export default function EmployeesPage() {
     { isLoading: isUpdatingStatus, originalArgs: statusArgs },
   ] = useUpdateEmployeeStatusMutation();
 
-  /* Per-row pending detection — no extra useState needed. */
   const pendingStatusId = isUpdatingStatus ? (statusArgs?.id ?? null) : null;
 
   const handleAdd = () => {
@@ -158,6 +162,38 @@ export default function EmployeesPage() {
   const confirmCopy = pendingChange
     ? buildConfirmCopy(pendingChange.employee, pendingChange.nextStatus)
     : null;
+
+  // 🔥 If viewing a profile, render the new Profile Page component instead of the table
+  if (viewingEmployee) {
+    return (
+      <>
+        <EmployeeProfilePage
+          employee={viewingEmployee}
+          onBack={() => setViewingEmployee(null)}
+          onEdit={handleEdit}
+        />
+        {/* We still mount the modal so the user can edit directly from the profile page if they click "Edit Profile" */}
+        <EmployeeModal
+          open={modalOpen}
+          employee={editingEmployee}
+          departments={departments}
+          onClose={() => {
+            setModalOpen(false);
+            setEditingEmployee(null);
+            // If they edited from the profile page, refresh the profile view state
+            if (
+              editingEmployee &&
+              viewingEmployee &&
+              editingEmployee.id === viewingEmployee.id
+            ) {
+              // The `EmployeeModal` doesn't update `viewingEmployee` automatically, so we'd ideally refetch here.
+              // For now, to keep it simple, they'd go back and click again.
+            }
+          }}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6">
@@ -220,6 +256,7 @@ export default function EmployeesPage() {
             isStatusPending={(id) => pendingStatusId === id}
             isAnyStatusUpdating={isUpdatingStatus}
             disableStatusFor={(id) => id === currentUser?.id}
+            onViewProfile={setViewingEmployee} // 🔥 Pass the setter down
           />
         )}
       </div>

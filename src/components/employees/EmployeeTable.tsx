@@ -12,14 +12,11 @@ interface Props {
   onPageChange: (p: number) => void;
   onPageSizeChange: (s: number) => void;
   onEdit: (emp: Employee) => void;
-  /** User picked a target status from the pill dropdown. */
   onStatusChange: (emp: Employee, nextStatus: EmployeeStatus) => void;
-  /** Is *this* row's status currently being saved? */
   isStatusPending: (id: number) => boolean;
-  /** Any row mid-update — used to disable all menus to avoid concurrency. */
   isAnyStatusUpdating: boolean;
-  /** Rows that must not be toggled (e.g. the current logged-in user). */
   disableStatusFor: (id: number) => boolean;
+  onViewProfile: (emp: Employee) => void; // 🔥 Added this prop
 }
 
 export function EmployeeTable({
@@ -34,6 +31,7 @@ export function EmployeeTable({
   isStatusPending,
   isAnyStatusUpdating,
   disableStatusFor,
+  onViewProfile, // 🔥 Destructured here
 }: Props) {
   if (total === 0) {
     return (
@@ -82,7 +80,11 @@ export function EmployeeTable({
                         {getInitials(emp.first_name, emp.last_name)}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-semibold text-gray-800 truncate">
+                        {/* 🔥 ADDED CLICK HANDLER HERE */}
+                        <div
+                          onClick={() => onViewProfile(emp)}
+                          className="font-semibold text-blue-600 truncate cursor-pointer text-sm hover:underline transition-colors"
+                        >
                           {emp.first_name} {emp.last_name ?? ""}
                         </div>
                         <div className="text-xs text-gray-500 truncate">
@@ -109,7 +111,6 @@ export function EmployeeTable({
                     )}
                   </td>
 
-                  {/* ── Status pill with lifecycle-aware dropdown ── */}
                   <td className="px-4 py-3">
                     <EmployeeStatusMenu
                       employee={emp}
@@ -124,7 +125,6 @@ export function EmployeeTable({
                     )}
                   </td>
 
-                  {/* ── Actions ── */}
                   <td className="px-4 py-3">
                     <div className="flex gap-2 justify-end">
                       <button
@@ -146,8 +146,6 @@ export function EmployeeTable({
                         </svg>
                       </button>
 
-                      {/* Quick "terminate" shortcut for active rows.
-                          Uses the same confirm flow through onStatusChange. */}
                       {emp.status === "active" && !isRowDisabled && (
                         <button
                           type="button"
