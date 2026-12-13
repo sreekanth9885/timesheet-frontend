@@ -22,7 +22,14 @@ export const approvalsApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Approvals", "Dashboard", "Timesheets", "Tasks"],
+      // 🔥 ADDED "Overtime" here because timesheet approval affects overtime records
+      invalidatesTags: [
+        "Approvals",
+        "Dashboard",
+        "Timesheets",
+        "Tasks",
+        "Overtime",
+      ],
     }),
 
     rejectRequest: builder.mutation<void, ApprovalDecision>({
@@ -31,7 +38,13 @@ export const approvalsApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Approvals", "Dashboard", "Timesheets", "Tasks"],
+      invalidatesTags: [
+        "Approvals",
+        "Dashboard",
+        "Timesheets",
+        "Tasks",
+        "Overtime",
+      ],
     }),
   }),
 });

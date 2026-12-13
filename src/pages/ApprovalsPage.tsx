@@ -1,21 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import toast from "react-hot-toast";
 
 import {
   useApproveRequestMutation,
   useGetPendingApprovalsQuery,
 } from "../services/approvalsApi";
-import type {
-  ApprovalEntityType,
-  ApprovalTab,
-  PendingApprovals,
-} from "../types/approvalTypes";
+import type { ApprovalTab, GroupedTimesheet } from "../types/approvalTypes";
 import { TABS } from "../config/approvalTabs";
 import { ApprovalTabs } from "../components/approvals/ApprovalTabs";
 import { ApprovalTable } from "../components/approvals/ApprovalTable";
 import { RejectModal } from "../components/approvals/RejectModal";
-
-const EMPTY: PendingApprovals = { timesheets: [], tasks: [], overtime: [] };
+import { TimesheetDetailsModal } from "../components/approvals/TimesheetDetailsModal";
+import { groupTimesheetsByWeek } from "../utils/approvalUtils";
 
 export default function ApprovalsPage() {
   const [activeTab, setActiveTab] = useState<ApprovalTab>("timesheets");
@@ -23,40 +19,46 @@ export default function ApprovalsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [bulkApproving, setBulkApproving] = useState(false);
 
-  const [rejectTarget, setRejectTarget] = useState<{
-    entity_type: ApprovalEntityType;
-    entity_id: number;
-  } | null>(null);
+  // Modal states
+  const [viewTarget, setViewTarget] = useState<GroupedTimesheet | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<{ id: number } | null>(null);
 
-  const {
-    data: pending = EMPTY,
-    isLoading,
-    isError,
-  } = useGetPendingApprovalsQuery();
+  const { data: pending, isLoading, isError } = useGetPendingApprovalsQuery();
   const [approveRequest] = useApproveRequestMutation();
 
-  const currentTab = TABS[activeTab];
-  const currentData = pending[activeTab] ?? [];
-  const hasPending = currentData.length > 0;
+  // Group raw timesheets into weekly groups
+  const groupedTimesheets = useMemo(() => {
+    if (!pending?.timesheets) return [];
+    return groupTimesheetsByWeek(pending.timesheets);
+  }, [pending?.timesheets]);
 
-  // Reset to page 1 whenever the tab changes
+  // Determine current data based on active tab
+  const currentData =
+    activeTab === "timesheets"
+      ? groupedTimesheets
+      : (pending?.[activeTab] ?? []);
+  const hasPending = currentData.length > 0;
+  const currentTabConfig = TABS[activeTab];
+
   useEffect(() => {
     setPage(1);
   }, [activeTab]);
 
-  const handleSingleApprove = async (id: number) => {
+  const handleApprove = async (ids: number[]) => {
     try {
-      await approveRequest({
-        entity_type: currentTab.entity_type,
-        entity_id: id,
-        comments: "Approved by manager",
-      }).unwrap();
-      toast.success("Request approved successfully!");
+      // Loop through all IDs in the group (e.g., all days in a week) and approve them
+      await Promise.all(
+        ids.map((id) =>
+          approveRequest({
+            entity_type: currentTabConfig.entity_type,
+            entity_id: id,
+            comments: "Approved by manager",
+          }).unwrap(),
+        ),
+      );
+      toast.success("Request(s) approved successfully!");
     } catch (err) {
-      const msg =
-        (err as { data?: { message?: string } })?.data?.message ??
-        "Approval failed";
-      toast.error(msg);
+      toast.error((err as any)?.data?.message ?? "Approval failed");
     }
   };
 
@@ -64,34 +66,33 @@ export default function ApprovalsPage() {
     if (!hasPending || bulkApproving) return;
     setBulkApproving(true);
     try {
-      // RTK Query dedupes the invalidations from the same tag within one tick,
-      // so this fires one refetch for the whole batch.
+      // Flatten all IDs from all visible groups
+      const allIds =
+        activeTab === "timesheets"
+          ? (currentData as GroupedTimesheet[]).flatMap((g) =>
+              g.entries.map((e) => e.id),
+            )
+          : (currentData as any[]).map((item) => item.id);
+
       await Promise.all(
-        currentData.map((item) =>
+        allIds.map((id) =>
           approveRequest({
-            entity_type: currentTab.entity_type,
-            entity_id: item.id,
+            entity_type: currentTabConfig.entity_type,
+            entity_id: id,
             comments: "Bulk approved",
           }).unwrap(),
         ),
       );
       toast.success(`Bulk approved all pending ${activeTab}!`);
     } catch (err) {
-      const msg =
-        (err as { data?: { message?: string } })?.data?.message ??
-        "Bulk approval failed";
-      toast.error(msg);
+      toast.error((err as any)?.data?.message ?? "Bulk approval failed");
     } finally {
       setBulkApproving(false);
     }
   };
 
-  const handleRejectClick = (id: number) => {
-    setRejectTarget({ entity_type: currentTab.entity_type, entity_id: id });
-  };
-
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -107,21 +108,25 @@ export default function ApprovalsPage() {
         <button
           onClick={handleBulkApprove}
           disabled={!hasPending || bulkApproving}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 disabled:opacity-40"
         >
           {bulkApproving ? "Approving…" : "Approve All in Tab"}
         </button>
       </div>
 
-      {/* Card */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      {/* Main Card */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <ApprovalTabs
           activeTab={activeTab}
-          counts={pending}
+          counts={{
+            timesheets: groupedTimesheets as any,
+            tasks: pending?.tasks || [],
+            overtime: pending?.overtime || [],
+          }}
           onChange={setActiveTab}
         />
 
-        <div className="pt-4">
+        <div className="pt-2">
           {isLoading ? (
             <div className="text-center py-12 text-gray-500">
               Loading pending approvals...
@@ -132,9 +137,10 @@ export default function ApprovalsPage() {
             </div>
           ) : (
             <ApprovalTable
+              activeTab={activeTab}
               data={currentData}
-              columns={currentTab.columns}
-              entity_type={currentTab.entity_type}
+              columns={currentTabConfig.columns} // Pass columns for Tasks/Overtime
+              entity_type={currentTabConfig.entity_type}
               page={page}
               pageSize={pageSize}
               onPageChange={setPage}
@@ -142,17 +148,30 @@ export default function ApprovalsPage() {
                 setPageSize(s);
                 setPage(1);
               }}
-              onApprove={handleSingleApprove}
-              onReject={handleRejectClick}
+              onView={(data) => setViewTarget(data)}
+              onApprove={handleApprove}
+              onReject={(id) => setRejectTarget({ id })}
             />
           )}
         </div>
       </div>
 
+      {/* Modals */}
+      <TimesheetDetailsModal
+        isOpen={viewTarget !== null}
+        onClose={() => setViewTarget(null)}
+        data={viewTarget}
+        onApprove={handleApprove}
+        onReject={(id) => {
+          setViewTarget(null);
+          setRejectTarget({ id });
+        }}
+      />
+
       <RejectModal
         open={rejectTarget !== null}
-        entity_type={rejectTarget?.entity_type ?? null}
-        entity_id={rejectTarget?.entity_id ?? null}
+        entity_type={currentTabConfig.entity_type}
+        entity_id={rejectTarget?.id ?? null}
         onClose={() => setRejectTarget(null)}
       />
     </div>

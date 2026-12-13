@@ -27,6 +27,7 @@ import TimesheetGrid from "../components/timesheets/TimesheetGrid";
 import TimesheetDayView from "../components/timesheets/TimesheetDayView";
 import OvertimeEditor from "../components/timesheets/OvertimeEditor";
 import TimesheetCalendar from "../components/timesheets/TimesheetCalendar";
+import { SubmittedTimesheetsList } from "../components/timesheets/SubmittedTimesheetsList";
 const WEEKLY_TARGET_HOURS = 40;
 type ViewMode = "week" | "day";
 
@@ -680,6 +681,7 @@ const Timesheets = () => {
           </button>
         </div>
       </footer>
+      <SubmittedTimesheetsList />
     </div>
   );
 };
