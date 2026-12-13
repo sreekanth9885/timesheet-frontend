@@ -1,3 +1,4 @@
+// src/types/approvalTypes.ts
 export type ApprovalTab = "timesheets" | "tasks" | "overtime";
 export type ApprovalEntityType = "timesheet" | "task" | "overtime";
 
@@ -31,6 +32,17 @@ export interface GroupedTimesheet {
   entries: PendingTimesheetEntry[];
 }
 
+// 🔥 ADDED: PendingTask interface
+export interface PendingTask {
+  id: number;
+  employee_id: number;
+  first_name: string;
+  last_name?: string;
+  name: string; // Task title
+  project_name?: string;
+  estimated_hours?: number;
+}
+
 export interface PendingOvertime {
   id: number;
   employee_id: number;
@@ -43,7 +55,7 @@ export interface PendingOvertime {
 
 export interface PendingApprovals {
   timesheets: PendingTimesheetEntry[]; // Raw data from API
-  tasks: any[]; // Update as needed based on your task structure
+  tasks: PendingTask[]; // 🔥 Updated from any[] to PendingTask[]
   overtime: PendingOvertime[];
 }
 

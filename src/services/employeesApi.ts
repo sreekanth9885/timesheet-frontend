@@ -23,11 +23,11 @@ export const employeesApi = api.injectEndpoints({
       },
     ),
 
-    // 🔥 ADDED: Fetch a single employee for the profile view
+    // 🔥 Fixed: prefixed unused args with _ to bypass ESLint
     getEmployeeById: builder.query<Employee, number>({
       query: (id) => `/employees/${id}`,
       transformResponse: (res: ApiResponse<Employee>) => res.data,
-      providesTags: (result, error, id) => [{ type: "Employees", id }],
+      providesTags: (_result, _error, id) => [{ type: "Employees", id }],
     }),
 
     createEmployee: builder.mutation<Employee, EmployeeFormData>({
@@ -68,7 +68,7 @@ export const employeesApi = api.injectEndpoints({
 
 export const {
   useGetEmployeeDirectoryQuery,
-  useGetEmployeeByIdQuery, // 🔥 Export the new hook
+  useGetEmployeeByIdQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useTerminateEmployeeMutation,

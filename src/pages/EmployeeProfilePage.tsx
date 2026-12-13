@@ -1,13 +1,6 @@
 // src/pages/EmployeeProfilePage.tsx
 import { useState } from "react";
-import {
-  ChevronLeft,
-  Plus,
-  Briefcase,
-  Clock,
-  Ticket,
-  ShieldCheck,
-} from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 import type { Employee } from "../types/employeeTypes";
 import { getInitials } from "../utils/employeeHelpers";
 
@@ -31,7 +24,6 @@ export default function EmployeeProfilePage({
     "Overtime & Approvals",
   ];
 
-  // Mock data for the UI (Replace these with real API calls later)
   const mockStats = {
     monthHours: 84.0,
     regularHours: 80.0,

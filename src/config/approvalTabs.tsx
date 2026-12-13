@@ -1,12 +1,11 @@
+// src/config/approvalTabs.ts
 import type {
   ApprovalEntityType,
   ApprovalTab,
   PendingOvertime,
   PendingTask,
-  PendingTimesheet,
+  PendingTimesheetEntry,
 } from "../types/approvalTypes";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface ColumnDef {
   key: string;
   label: string;
@@ -29,7 +28,7 @@ export const TABS: Record<ApprovalTab, TabConfig> = {
       {
         key: "employee",
         label: "Employee",
-        render: (row: PendingTimesheet) => (
+        render: (row: PendingTimesheetEntry) => (
           <div className="font-semibold text-gray-800">
             {row.first_name} {row.last_name ?? ""}
           </div>
@@ -38,17 +37,17 @@ export const TABS: Record<ApprovalTab, TabConfig> = {
       {
         key: "project_name",
         label: "Project",
-        render: (row: PendingTimesheet) => row.project_name ?? "—",
+        render: (row: PendingTimesheetEntry) => row.project_name ?? "—",
       },
       {
         key: "date",
         label: "Date",
-        render: (row: PendingTimesheet) => formatDate(row.date),
+        render: (row: PendingTimesheetEntry) => formatDate(row.date),
       },
       {
         key: "total_hours",
         label: "Total Hours",
-        render: (row: PendingTimesheet) => {
+        render: (row: PendingTimesheetEntry) => {
           const h = Number(row.total_hours ?? 0);
           return (
             <span
@@ -64,7 +63,7 @@ export const TABS: Record<ApprovalTab, TabConfig> = {
       {
         key: "description",
         label: "Work Summary",
-        render: (row: PendingTimesheet) => (
+        render: (row: PendingTimesheetEntry) => (
           <div className="max-w-[250px] text-[13px] text-gray-500 truncate">
             {row.description || "—"}
           </div>
