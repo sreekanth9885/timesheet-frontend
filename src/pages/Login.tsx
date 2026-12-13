@@ -142,8 +142,19 @@ const Login = () => {
           </div>
         </div>
 
+        {/* 🔥 FIXED PASSWORD FIELD */}
         <div className="auth-field">
-          <label htmlFor="password">Password</label>
+          <div className="flex justify-between items-center mb-1.5">
+            <label htmlFor="password" className="mb-0">
+              Password
+            </label>
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-[#14176E] hover:text-[#0F1254] hover:underline transition-colors"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <div className="auth-input">
             <LockIcon />
             <input

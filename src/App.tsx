@@ -1,4 +1,4 @@
-// src/App.tsx  (updated routing)
+// src/App.tsx
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -25,11 +25,9 @@ import { selectUser } from "./features/auth/authSlice";
 import { useDocumentTitle } from "./hooks/useDocumentTitle";
 import HomePage from "./pages/homepage/HomePage";
 import ProfileSettings from "./pages/ProfileSettings";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
-/**
- * "/" is public: guests get the marketing home page,
- * authenticated users are sent straight to their workspace.
- */
 function RootRoute() {
   const user = useSelector(selectUser);
 
@@ -58,10 +56,14 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
+        {/* 🔥 MOVED THESE HERE SO THEY WORK WITHOUT LOGIN */}
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+
         {/* ─── Authenticated shell (sidebar layout) ───────── */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
-            {/* Super-admin-only page — nested inside the layout */}
+            {/* Super-admin-only page */}
             <Route element={<ProtectedRoute requiredRole="super_admin" />}>
               <Route
                 path="/super-admin/organizations"

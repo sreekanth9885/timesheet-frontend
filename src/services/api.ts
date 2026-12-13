@@ -238,7 +238,9 @@ const baseQueryWithReauth: BaseQueryFn<
   const isAuthRequest =
     requestUrl.includes("/auth/login") ||
     requestUrl.includes("/auth/refresh") ||
-    requestUrl.includes("/auth/logout");
+    requestUrl.includes("/auth/logout") ||
+    requestUrl.includes("/auth/forgot-password") || // 🔥 Added to prevent refresh loop
+    requestUrl.includes("/auth/reset-password"); // 🔥 Added to prevent refresh loop
 
   if (result.error?.status === 401 && !isAuthRequest) {
     if (!refreshPromise) {
@@ -282,14 +284,12 @@ const baseQueryWithReauth: BaseQueryFn<
     const newToken = await refreshPromise;
 
     if (newToken) {
-      // Retry original API request with new access token.
       result = await baseQueryWithProjectDecryption(
         args,
         apiContext,
         extraOptions,
       );
     } else {
-      // Refresh failed. Clear authentication.
       apiContext.dispatch(logOut());
     }
   }
@@ -360,9 +360,32 @@ export const api = createApi({
       }),
     }),
 
+    // 🔥 NEW: Forgot Password Flow
+    forgotPassword: builder.mutation<
+      { success: boolean; message: string },
+      { email: string }
+    >({
+      query: (body) => ({
+        url: "/auth/forgot-password",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    // 🔥 NEW: Reset Password Flow
+    resetPassword: builder.mutation<
+      { success: boolean; message: string },
+      { token: string; newPassword: string }
+    >({
+      query: (body) => ({
+        url: "/auth/reset-password",
+        method: "POST",
+        body,
+      }),
+    }),
+
     listPendingOrganizations: builder.query<PendingOrganization[], void>({
       query: () => "/super-admin/organizations/pending",
-      // ✅ Unwrap `{ success, data: [...] }` → `[...]`
       transformResponse: (resp: {
         success: boolean;
         data: PendingOrganization[];
@@ -410,6 +433,7 @@ export const api = createApi({
       }),
       invalidatesTags: ["Organizations"],
     }),
+
     updateProfile: builder.mutation<
       UpdateProfileResponse,
       UpdateProfileRequest
@@ -439,8 +463,10 @@ export const {
   useLoginMutation,
   useLogoutMutation,
   useGetMeQuery,
-  useListAllOrganizationsQuery,
   useRegisterOrganizationMutation,
+  useForgotPasswordMutation, // 🔥 Export Hook
+  useResetPasswordMutation, // 🔥 Export Hook
+  useListAllOrganizationsQuery,
   useListPendingOrganizationsQuery,
   useApproveOrganizationMutation,
   useRejectOrganizationMutation,
