@@ -20,6 +20,7 @@ import {
   X,
   Shield,
   UserCircle,
+  RefreshCw,
 } from "lucide-react";
 
 interface NavItem {
@@ -131,6 +132,13 @@ const Sidebar = ({
       label: "Reports",
       roles: ["admin"],
       icon: <BarChart3 className="w-5 h-5 shrink-0" />,
+    },
+    {
+      id: "changes",
+      path: "/changes",
+      label: "Changes",
+      roles: ["admin"],
+      icon: <RefreshCw className="w-5 h-5 shrink-0" />,
     },
     {
       id: "settings",

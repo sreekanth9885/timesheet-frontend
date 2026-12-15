@@ -24,7 +24,7 @@ export interface OrganizationInfo {
 export interface LoginResponse {
   success: boolean;
   message: string;
-  data: { token: string; user: User };
+  data: { token: string; user: User; sessionExpiresAt: string };
 }
 export interface RegisterOrganizationRequest {
   company_name: string;

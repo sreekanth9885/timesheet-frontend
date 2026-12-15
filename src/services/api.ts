@@ -33,7 +33,7 @@ const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
  */
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: BASE_URL,
-
+  credentials: "include",
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth?.token;
 
@@ -218,7 +218,12 @@ const baseQueryWithProjectDecryption: BaseQueryFn<
   }
 };
 
-let refreshPromise: Promise<string | null> | null = null;
+interface RefreshResult {
+  token: string;
+  sessionExpiresAt: string;
+}
+
+let refreshPromise: Promise<RefreshResult | null> | null = null;
 
 const baseQueryWithReauth: BaseQueryFn<
   string | FetchArgs,
@@ -239,8 +244,8 @@ const baseQueryWithReauth: BaseQueryFn<
     requestUrl.includes("/auth/login") ||
     requestUrl.includes("/auth/refresh") ||
     requestUrl.includes("/auth/logout") ||
-    requestUrl.includes("/auth/forgot-password") || // 🔥 Added to prevent refresh loop
-    requestUrl.includes("/auth/reset-password"); // 🔥 Added to prevent refresh loop
+    requestUrl.includes("/auth/forgot-password") ||
+    requestUrl.includes("/auth/reset-password");
 
   if (result.error?.status === 401 && !isAuthRequest) {
     if (!refreshPromise) {
@@ -261,29 +266,43 @@ const baseQueryWithReauth: BaseQueryFn<
               success?: boolean;
               data?: {
                 token?: string;
+                sessionExpiresAt?: string;
               };
             };
 
-            const newToken = response.data?.token;
-
-            if (response.success && newToken) {
-              apiContext.dispatch(setAccessToken(newToken));
-              return newToken;
+            if (
+              response.success &&
+              response.data?.token &&
+              response.data?.sessionExpiresAt
+            ) {
+              return {
+                token: response.data.token,
+                sessionExpiresAt: response.data.sessionExpiresAt,
+              };
             }
           }
 
           return null;
         } catch {
           return null;
-        } finally {
-          refreshPromise = null;
         }
       })();
     }
 
-    const newToken = await refreshPromise;
+    const refreshResult = await refreshPromise;
 
-    if (newToken) {
+    // Allow the next refresh attempt if needed.
+    refreshPromise = null;
+
+    if (refreshResult) {
+      apiContext.dispatch(
+        setAccessToken({
+          token: refreshResult.token,
+          sessionExpiresAt: refreshResult.sessionExpiresAt,
+        }),
+      );
+
+      // Retry original request.
       result = await baseQueryWithProjectDecryption(
         args,
         apiContext,
@@ -320,6 +339,7 @@ export const api = createApi({
     "Settings",
     "Tasks",
     "Organizations",
+    "Changes",
   ],
 
   endpoints: (builder) => ({

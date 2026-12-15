@@ -7,7 +7,11 @@ interface Props {
   onChange: (tab: ApprovalTab) => void;
 }
 
-const ORDER: ApprovalTab[] = ["timesheets", "tasks", "overtime"];
+const ORDER: ApprovalTab[] = [
+  "timesheets",
+  "tasks",
+  // "overtime"
+];
 
 export function ApprovalTabs({ activeTab, counts, onChange }: Props) {
   return (

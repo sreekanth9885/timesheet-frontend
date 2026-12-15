@@ -1,8 +1,9 @@
 // src/pages/EmployeeProfilePage.tsx
 import { useState } from "react";
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, Plus, Loader2 } from "lucide-react";
 import type { Employee } from "../types/employeeTypes";
 import { getInitials } from "../utils/employeeHelpers";
+import { useGetEmployeeProfileQuery } from "../services/employeesApi";
 
 interface Props {
   employee: Employee;
@@ -10,64 +11,134 @@ interface Props {
   onEdit: (emp: Employee) => void;
 }
 
+const TABS = [
+  "Overview & Projects",
+  "Timesheets History",
+  "Assigned Tickets (TSK / CHG / INC)",
+  "Overtime & Approvals",
+] as const;
+type Tab = (typeof TABS)[number];
+
+const toNum = (v: unknown): number => {
+  if (v === null || v === undefined || v === "") return 0;
+  const n = typeof v === "number" ? v : parseFloat(String(v));
+  return Number.isNaN(n) ? 0 : n;
+};
+
+const fmtDate = (d: string | null | undefined): string => {
+  if (!d) return "—";
+  const dt = new Date(d.includes("T") ? d : `${d}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return "—";
+  return dt.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+};
+
+const fmtWeek = (start: string, end: string, weekNo: number): string => {
+  const s = new Date(`${start}T00:00:00`);
+  const e = new Date(`${end}T00:00:00`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) {
+    return `Week ${weekNo}`;
+  }
+  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+  return `Week ${weekNo} (${s.toLocaleDateString("en-US", opts)} – ${e.toLocaleDateString("en-US", opts)}, ${e.getFullYear()})`;
+};
+
+const weekStatusBadge = (status: string): { label: string; cls: string } => {
+  switch (status) {
+    case "approved":
+      return { label: "Approved", cls: "bg-emerald-100 text-emerald-700" };
+    case "submitted":
+    case "pending":
+      return { label: "Pending Review", cls: "bg-amber-100 text-amber-700" };
+    case "rejected":
+      return { label: "Rejected", cls: "bg-rose-100 text-rose-700" };
+    case "draft":
+    default:
+      return { label: "Draft", cls: "bg-gray-100 text-gray-600" };
+  }
+};
+
+const empStatusBadge = (status: string): string => {
+  switch (status) {
+    case "active":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    case "inactive":
+      return "bg-gray-100 text-gray-600 border-gray-200";
+    case "terminated":
+      return "bg-rose-50 text-rose-700 border-rose-200";
+    default:
+      return "bg-gray-100 text-gray-600 border-gray-200";
+  }
+};
+
+const empStatusDot = (status: string): string => {
+  switch (status) {
+    case "active":
+      return "bg-emerald-500";
+    case "terminated":
+      return "bg-rose-500";
+    default:
+      return "bg-gray-400";
+  }
+};
+
+const EmptyState = ({ message }: { message: string }) => (
+  <div className="py-10 text-center text-sm text-gray-500">{message}</div>
+);
+
 export default function EmployeeProfilePage({
   employee,
   onBack,
   onEdit,
 }: Props) {
-  const [activeTab, setActiveTab] = useState("Overview & Projects");
+  const [activeTab, setActiveTab] = useState<Tab>("Overview & Projects");
 
-  const tabs = [
-    "Overview & Projects",
-    "Timesheets History",
-    "Assigned Tickets (TSK / CHG / INC)",
-    "Overtime & Approvals",
-  ];
+  const {
+    data: profileRes,
+    isLoading,
+    isError,
+  } = useGetEmployeeProfileQuery(employee.id);
 
-  const mockStats = {
-    monthHours: 84.0,
-    regularHours: 80.0,
-    overtimeHours: 4.0,
-    pendingOT: 2.0,
-    projectsActive: 2,
-    projectsNames: "Fintrin, Linklyx",
-    activeTickets: 4,
-    ticketBreakdown: "3 Tasks • 1 Incident",
-  };
+  if (isLoading) {
+    return (
+      <div className="p-6 max-w-7xl mx-auto">
+        <div className="flex items-center justify-center py-24 text-gray-500 gap-2">
+          <Loader2 className="animate-spin" size={18} /> Loading profile…
+        </div>
+      </div>
+    );
+  }
 
-  const mockProjects = [
-    {
-      code: "PRJ-762",
-      name: "Fintrin",
-      allocation: "60%",
-      role: "QA & Automation",
-      budget: "100.00 hrs",
-    },
-    {
-      code: "PRJ-656",
-      name: "Linklyx",
-      allocation: "40%",
-      role: "Test Engineer",
-      budget: "100.00 hrs",
-    },
-  ];
+  if (isError || !profileRes?.data) {
+    return (
+      <div className="p-6 max-w-7xl mx-auto">
+        <div className="bg-white border border-gray-200 rounded-xl p-12 text-center">
+          <p className="text-gray-600 mb-4">Failed to load employee profile.</p>
+          <button
+            onClick={onBack}
+            className="text-blue-600 hover:underline text-sm"
+          >
+            Back to Directory
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-  const mockActivity = [
-    {
-      week: "Week 50 (Dec 8 – Dec 14, 2026)",
-      logged: "42.00 hrs",
-      ot: "2.00 OT",
-      status: "Pending Review",
-      statusColor: "bg-amber-100 text-amber-700",
-    },
-    {
-      week: "Week 49 (Dec 1 – Dec 7, 2026)",
-      logged: "40.00 hrs",
-      ot: null,
-      status: "Approved",
-      statusColor: "bg-emerald-100 text-emerald-700",
-    },
-  ];
+  const profile = profileRes.data;
+  const emp = profile.employee;
+  const summary = profile.summary;
+  const projects = profile.projects;
+  const recent = profile.recent_activity;
+  const { timesheet_history, assigned_tickets, overtime_approvals } =
+    profile.tabs;
+
+  const projectNames = summary.assigned_projects_names.length
+    ? summary.assigned_projects_names.join(", ")
+    : "None";
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 bg-gray-50/30 min-h-screen">
@@ -82,7 +153,7 @@ export default function EmployeeProfilePage({
           </button>
           <span className="mx-2">/</span>
           <span className="font-medium text-gray-900">
-            {employee.employee_id} — {employee.first_name} {employee.last_name}
+            {emp.employee_id} — {emp.first_name} {emp.last_name}
           </span>
           <button
             onClick={onBack}
@@ -115,24 +186,29 @@ export default function EmployeeProfilePage({
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
         <div className="flex flex-wrap items-center gap-6">
           <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold ring-1 ring-blue-100">
-            {getInitials(employee.first_name, employee.last_name)}
+            {getInitials(emp.first_name, emp.last_name)}
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-bold text-gray-900">
-                {employee.first_name} {employee.last_name}
+                {emp.first_name} {emp.last_name}
               </h2>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />{" "}
-                Active
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${empStatusBadge(
+                  emp.status,
+                )}`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${empStatusDot(emp.status)}`}
+                />
+                {emp.status.charAt(0).toUpperCase() + emp.status.slice(1)}
               </span>
               <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 border border-gray-200">
-                {employee.employee_id}
+                {emp.employee_id}
               </span>
             </div>
             <p className="text-sm text-gray-600 mt-1">
-              {employee.designation || "Sr. Software Engineer"} •{" "}
-              {employee.department_name || "Testing Department"}
+              {emp.designation_department || "—"}
             </p>
           </div>
 
@@ -140,21 +216,25 @@ export default function EmployeeProfilePage({
             <div>
               <p className="text-gray-500 mb-1">Email</p>
               <p className="font-medium text-gray-900 truncate max-w-[150px]">
-                {employee.email}
+                {emp.email}
               </p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">Reporting Manager</p>
-              <p className="font-medium text-gray-900">Srikanth (EMP904)</p>
+              <p className="font-medium text-gray-900">
+                {emp.reporting_manager_display || "—"}
+              </p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">Joining Date</p>
-              <p className="font-medium text-gray-900">Jan 15, 2025</p>
+              <p className="font-medium text-gray-900">
+                {fmtDate(emp.joining_date)}
+              </p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">System Role</p>
               <p className="font-medium text-gray-900 capitalize">
-                {employee.role_name || "Employee"}
+                {emp.role_name || "Employee"}
               </p>
             </div>
           </div>
@@ -166,49 +246,49 @@ export default function EmployeeProfilePage({
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
           <p className="text-sm font-medium text-gray-500">This Month Hours</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
-            {mockStats.monthHours.toFixed(2)} hrs
+            {toNum(summary.this_month_hours).toFixed(2)} hrs
           </p>
           <p className="text-xs text-gray-500 mt-1">
-            Regular: {mockStats.regularHours.toFixed(2)} hrs
+            Regular: {toNum(summary.regular_hours).toFixed(2)} hrs
           </p>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
           <p className="text-sm font-medium text-gray-500">Overtime Logged</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
-            {mockStats.overtimeHours.toFixed(2)} hrs
+            {toNum(summary.overtime_logged).toFixed(2)} hrs
           </p>
           <p className="text-xs text-gray-500 mt-1">
-            ({mockStats.pendingOT.toFixed(2)} hrs Pending Approval)
+            ({toNum(summary.pending_overtime_hours).toFixed(2)} hrs Pending
+            Approval)
           </p>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
           <p className="text-sm font-medium text-gray-500">Assigned Projects</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
-            {mockStats.projectsActive} Active
+            {summary.assigned_projects_count} Active
           </p>
-          <p className="text-xs text-gray-500 mt-1">
-            ({mockStats.projectsNames})
-          </p>
+          <p className="text-xs text-gray-500 mt-1">({projectNames})</p>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
           <p className="text-sm font-medium text-gray-500">Active Tickets</p>
           <p className="text-2xl font-bold text-gray-900 mt-2">
-            {mockStats.activeTickets} Total
+            {summary.active_tickets_total} Total
           </p>
           <p className="text-xs text-gray-500 mt-1">
-            {mockStats.ticketBreakdown}
+            {summary.active_tasks_count} Tasks •{" "}
+            {summary.active_incidents_count} Incidents
           </p>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
-        <nav className="flex gap-6 -mb-px">
-          {tabs.map((tab) => (
+        <nav className="flex gap-6 -mb-px overflow-x-auto">
+          {TABS.map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
+              className={`pb-3 text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
                 activeTab === tab
                   ? "border-blue-600 text-blue-600"
                   : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
@@ -220,71 +300,110 @@ export default function EmployeeProfilePage({
         </nav>
       </div>
 
-      {/* Tab Content (Overview) */}
+      {/* ── Tab 1: Overview & Projects ───────────────── */}
       {activeTab === "Overview & Projects" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Left Column: Projects */}
+          {/* Left: Projects */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="text-base font-bold text-gray-900 mb-4">
               Assigned Projects & Allocation
             </h3>
-            <div className="space-y-4">
-              {mockProjects.map((proj) => (
-                <div
-                  key={proj.code}
-                  className="flex items-center justify-between p-3 border border-gray-100 rounded-lg bg-gray-50/50"
-                >
-                  <div>
-                    <p className="font-medium text-gray-900 text-sm">
-                      {proj.code} {proj.name}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {proj.allocation} Allocation • Role: {proj.role}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="inline-block px-2 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded-full mb-1">
-                      Active
-                    </span>
-                    <p className="text-xs text-gray-500">
-                      Budget: {proj.budget}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {projects.length === 0 ? (
+              <EmptyState message="No project allocations yet." />
+            ) : (
+              <div className="space-y-4">
+                {projects.map((proj) => {
+                  const alloc = toNum(proj.allocation_percentage);
+                  const budget = toNum(proj.budget_hours);
+                  const role = emp.designation || "Team Member";
+                  const isActive = proj.status === "active";
+                  return (
+                    <div
+                      key={proj.id}
+                      className="flex items-start justify-between p-3 border border-gray-100 rounded-lg bg-gray-50/50"
+                    >
+                      <div>
+                        <p className="font-medium text-gray-900 text-sm">
+                          {proj.project_code} {proj.name}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          {alloc > 0 ? `${alloc}% Allocation` : "Allocated"} •
+                          Role: {role}
+                        </p>
+                        <p className="text-xs text-gray-400 mt-1">
+                          {toNum(proj.timesheet_entries)} entries •{" "}
+                          {toNum(proj.total_hours).toFixed(2)} hrs logged
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-full mb-1 ${
+                            isActive
+                              ? "bg-green-100 text-green-700"
+                              : "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          {proj.status.charAt(0).toUpperCase() +
+                            proj.status.slice(1)}
+                        </span>
+                        <p className="text-xs text-gray-500">
+                          Budget:{" "}
+                          {budget > 0 ? `${budget.toFixed(2)} hrs` : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Right Column: Recent Activity */}
+          {/* Right: Recent Activity */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="text-base font-bold text-gray-900 mb-4">
               Recent Timesheet & Overtime Activity
             </h3>
-            <div className="space-y-4">
-              {mockActivity.map((act, idx) => (
-                <div
-                  key={idx}
-                  className="pb-4 border-b border-gray-100 last:border-0 last:pb-0"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="font-medium text-gray-900 text-sm">
-                        {act.week}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {act.logged} logged {act.ot ? `| ${act.ot}` : ""}
-                      </p>
-                    </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${act.statusColor}`}
+            {recent.length === 0 ? (
+              <EmptyState message="No recent timesheet activity." />
+            ) : (
+              <div className="space-y-4">
+                {recent.map((act) => {
+                  const badge = weekStatusBadge(act.status);
+                  const ot = toNum(act.overtime_hours);
+                  return (
+                    <div
+                      key={act.week_start}
+                      className="pb-4 border-b border-gray-100 last:border-0 last:pb-0"
                     >
-                      {act.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <button className="mt-4 text-sm font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <p className="font-medium text-gray-900 text-sm">
+                            {fmtWeek(
+                              act.week_start,
+                              act.week_end,
+                              act.week_number,
+                            )}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            {toNum(act.total_hours).toFixed(2)} hrs logged
+                            {ot > 0 ? ` | ${ot.toFixed(2)} OT` : ""}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${badge.cls}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <button
+              onClick={() => setActiveTab("Timesheets History")}
+              className="mt-4 text-sm font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1"
+            >
               View Full Timesheet History{" "}
               <span className="text-lg leading-none">→</span>
             </button>
@@ -292,10 +411,225 @@ export default function EmployeeProfilePage({
         </div>
       )}
 
-      {/* Other Tabs Placeholder */}
-      {activeTab !== "Overview & Projects" && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center text-gray-500">
-          {activeTab} content will go here.
+      {/* ── Tab 2: Timesheets History ────────────────── */}
+      {activeTab === "Timesheets History" && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="p-6 border-b border-gray-100">
+            <h3 className="text-base font-bold text-gray-900">
+              Timesheets History
+            </h3>
+            <p className="text-xs text-gray-500 mt-1">
+              Weekly timesheet submissions for this employee.
+            </p>
+          </div>
+          {timesheet_history.length === 0 ? (
+            <EmptyState message="No timesheet history yet." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th className="text-left font-medium px-6 py-3">Week</th>
+                    <th className="text-right font-medium px-6 py-3">Total</th>
+                    <th className="text-right font-medium px-6 py-3">
+                      Regular
+                    </th>
+                    <th className="text-right font-medium px-6 py-3">
+                      Overtime
+                    </th>
+                    <th className="text-left font-medium px-6 py-3">Status</th>
+                    <th className="text-left font-medium px-6 py-3">
+                      Submitted
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {timesheet_history.map((w) => {
+                    const badge = weekStatusBadge(w.status);
+                    return (
+                      <tr key={w.id} className="hover:bg-gray-50/50">
+                        <td className="px-6 py-3 font-medium text-gray-900">
+                          {fmtWeek(w.week_start, w.week_end, w.week_number)}
+                        </td>
+                        <td className="px-6 py-3 text-right">
+                          {toNum(w.total_hours).toFixed(2)} hrs
+                        </td>
+                        <td className="px-6 py-3 text-right">
+                          {toNum(w.regular_hours).toFixed(2)} hrs
+                        </td>
+                        <td className="px-6 py-3 text-right">
+                          {toNum(w.overtime_hours).toFixed(2)} hrs
+                        </td>
+                        <td className="px-6 py-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="px-6 py-3 text-gray-500">
+                          {fmtDate(w.submitted_at)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Tab 3: Assigned Tickets ──────────────────── */}
+      {activeTab === "Assigned Tickets (TSK / CHG / INC)" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {(
+              [
+                ["TSK", assigned_tickets.breakdown.TSK, "Tasks"],
+                ["CHG", assigned_tickets.breakdown.CHG, "Change Requests"],
+                ["INC", assigned_tickets.breakdown.INC, "Incidents"],
+              ] as const
+            ).map(([key, count, label]) => (
+              <div
+                key={key}
+                className="bg-white rounded-xl shadow-sm border border-gray-200 p-5"
+              >
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  {key}
+                </p>
+                <p className="text-2xl font-bold text-gray-900 mt-1">{count}</p>
+                <p className="text-xs text-gray-500 mt-1">{label}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="p-6 border-b border-gray-100">
+              <h3 className="text-base font-bold text-gray-900">
+                Assigned Tickets
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                {assigned_tickets.active} active • {assigned_tickets.completed}{" "}
+                completed • {assigned_tickets.total} total
+              </p>
+            </div>
+            {assigned_tickets.tickets.length === 0 ? (
+              <EmptyState message="No tickets assigned yet." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-gray-600">
+                    <tr>
+                      <th className="text-left font-medium px-6 py-3">Task</th>
+                      <th className="text-left font-medium px-6 py-3">
+                        Project
+                      </th>
+                      <th className="text-left font-medium px-6 py-3">
+                        Priority
+                      </th>
+                      <th className="text-left font-medium px-6 py-3">
+                        Status
+                      </th>
+                      <th className="text-left font-medium px-6 py-3">Due</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {assigned_tickets.tickets.map((t) => {
+                      const badge = weekStatusBadge(t.status);
+                      return (
+                        <tr key={t.id} className="hover:bg-gray-50/50">
+                          <td className="px-6 py-3 font-medium text-gray-900">
+                            {t.name}
+                          </td>
+                          <td className="px-6 py-3 text-gray-600">
+                            {t.project_code} {t.project_name}
+                          </td>
+                          <td className="px-6 py-3 capitalize">{t.priority}</td>
+                          <td className="px-6 py-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}`}
+                            >
+                              {t.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-3 text-gray-500">
+                            {fmtDate(t.due_date)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Tab 4: Overtime & Approvals ──────────────── */}
+      {activeTab === "Overtime & Approvals" && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="p-6 border-b border-gray-100">
+            <h3 className="text-base font-bold text-gray-900">
+              Overtime Requests
+            </h3>
+            <p className="text-xs text-gray-500 mt-1">
+              Overtime submissions and approval history.
+            </p>
+          </div>
+          {overtime_approvals.overtime_requests.length === 0 ? (
+            <EmptyState message="No overtime requests." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th className="text-left font-medium px-6 py-3">Date</th>
+                    <th className="text-right font-medium px-6 py-3">
+                      Extra Hours
+                    </th>
+                    <th className="text-left font-medium px-6 py-3">Reason</th>
+                    <th className="text-left font-medium px-6 py-3">Status</th>
+                    <th className="text-left font-medium px-6 py-3">
+                      Reviewed By
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {overtime_approvals.overtime_requests.map((ot) => {
+                    const badge = weekStatusBadge(ot.status);
+                    return (
+                      <tr key={ot.id} className="hover:bg-gray-50/50">
+                        <td className="px-6 py-3 font-medium text-gray-900">
+                          {fmtDate(ot.date)}
+                        </td>
+                        <td className="px-6 py-3 text-right">
+                          {toNum(ot.extra_hours).toFixed(2)} hrs
+                        </td>
+                        <td className="px-6 py-3 text-gray-600">
+                          {ot.reason || "—"}
+                          {ot.timesheet_summary
+                            ? ` • ${ot.timesheet_summary}`
+                            : ""}
+                        </td>
+                        <td className="px-6 py-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="px-6 py-3 text-gray-500">
+                          {ot.reviewed_by_name || "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

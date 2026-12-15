@@ -90,7 +90,11 @@ const Login = () => {
         password,
       }).unwrap();
 
-      const { token, user } = response.data;
+      const { token, user, sessionExpiresAt } = response.data;
+
+      if (!token || !user || !sessionExpiresAt) {
+        throw new Error("Invalid login response. Session expiry is missing.");
+      }
 
       const role: User["role"] =
         user.role_id === 1
@@ -108,7 +112,13 @@ const Login = () => {
       };
 
       dispatch(api.util.resetApiState());
-      dispatch(setCredentials({ user: normalizedUser, token }));
+      dispatch(
+        setCredentials({
+          user: normalizedUser,
+          token,
+          sessionExpiresAt,
+        }),
+      );
 
       toast.success(`Welcome back, ${normalizedUser.name}!`);
 

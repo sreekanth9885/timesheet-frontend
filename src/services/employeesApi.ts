@@ -4,6 +4,7 @@ import type {
   ApiResponse,
   Employee,
   EmployeeFormData,
+  EmployeeProfileResponse,
   EmployeeQueryParams,
   EmployeeStatus,
   UpdateEmployeeStatusResponse,
@@ -29,7 +30,10 @@ export const employeesApi = api.injectEndpoints({
       transformResponse: (res: ApiResponse<Employee>) => res.data,
       providesTags: (_result, _error, id) => [{ type: "Employees", id }],
     }),
-
+    getEmployeeProfile: builder.query<EmployeeProfileResponse, number>({
+      query: (id) => `/employees/${id}/profile`,
+      providesTags: (_result, _error, id) => [{ type: "Employees", id }],
+    }),
     createEmployee: builder.mutation<Employee, EmployeeFormData>({
       query: (body) => ({ url: "/employees", method: "POST", body }),
       invalidatesTags: ["Employees", "Dashboard"],
@@ -69,6 +73,7 @@ export const employeesApi = api.injectEndpoints({
 export const {
   useGetEmployeeDirectoryQuery,
   useGetEmployeeByIdQuery,
+  useGetEmployeeProfileQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useTerminateEmployeeMutation,

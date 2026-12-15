@@ -27,6 +27,8 @@ import HomePage from "./pages/homepage/HomePage";
 import ProfileSettings from "./pages/ProfileSettings";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import AuthSessionTimeout from "./components/AuthSessionTimeout";
+import ChangesPage from "./pages/ChangesPage";
 
 function RootRoute() {
   const user = useSelector(selectUser);
@@ -50,6 +52,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <AuthSessionTimeout />
       <Routes>
         {/* ─── Public ─────────────────────────────────────── */}
         <Route path="/" element={<RootRoute />} />
@@ -81,6 +84,7 @@ function App() {
             <Route path="/approvals" element={<ApprovalsPage />} />
             <Route path="/overtime" element={<OvertimePage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/changes" element={<ChangesPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/auditLogs" element={<AuditLogsPage />} />
             <Route path="/profile" element={<ProfileSettings />} />
