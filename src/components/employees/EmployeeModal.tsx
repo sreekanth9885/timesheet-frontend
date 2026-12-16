@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import toast from "react-hot-toast";
 import {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
+  useGetEmployeeDirectoryQuery,
+  useGetEmployeeProfileQuery,
 } from "../../services/employeesApi";
 import type { Employee, EmployeeFormData } from "../../types/employeeTypes";
 import {
@@ -28,7 +31,17 @@ const emptyForm = (): EmployeeFormData => ({
   department_id: null,
   designation: "",
   role_id: 3,
+  reporting_manager_id: null,
+  joining_date: "",
 });
+
+const normalizeDateForInput = (val?: string | null): string => {
+  if (!val) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toISOString().slice(0, 10);
+};
 
 const fromEmployee = (emp: Employee): EmployeeFormData => ({
   employee_id: emp.employee_id,
@@ -39,19 +52,49 @@ const fromEmployee = (emp: Employee): EmployeeFormData => ({
   mobile: emp.mobile ?? "",
   department_id: emp.department_id ?? null,
   designation: emp.designation ?? "",
-  role_id: emp.role_id,
+  // Never bind Super Admin (1) in the form
+  role_id: emp.role_id === 1 ? 2 : emp.role_id,
+  reporting_manager_id: emp.reporting_manager_id ?? null,
+  joining_date: normalizeDateForInput(emp.joining_date),
 });
 
 export function EmployeeModal({ open, employee, departments, onClose }: Props) {
   const isEdit = !!employee;
   const [form, setForm] = useState<EmployeeFormData>(emptyForm);
+
   const [createEmployee, { isLoading: creating }] = useCreateEmployeeMutation();
   const [updateEmployee, { isLoading: updating }] = useUpdateEmployeeMutation();
+
+  const { data: directory = [] } = useGetEmployeeDirectoryQuery(
+    { limit: 1000, status: "active" },
+    { skip: !open },
+  );
+
+  const { data: profileRes } = useGetEmployeeProfileQuery(employee?.id ?? 0, {
+    skip: !open || !isEdit || !employee?.id,
+  });
 
   useEffect(() => {
     if (!open) return;
     setForm(employee ? fromEmployee(employee) : emptyForm());
   }, [open, employee]);
+
+  useEffect(() => {
+    if (!open || !isEdit || !profileRes?.data?.employee) return;
+    const pe = profileRes.data.employee;
+    setForm((prev) => ({
+      ...prev,
+      reporting_manager_id:
+        pe.reporting_manager_id ?? prev.reporting_manager_id ?? null,
+      joining_date:
+        normalizeDateForInput(pe.joining_date) || prev.joining_date || "",
+    }));
+  }, [open, isEdit, profileRes]);
+
+  const managerOptions = useMemo(
+    () => directory.filter((emp) => emp.id !== employee?.id),
+    [directory, employee?.id],
+  );
 
   if (!open) return null;
 
@@ -60,8 +103,15 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
     value: EmployeeFormData[K],
   ) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
+    // Guard: never submit Super Admin role
+    if (form.role_id === 1) {
+      toast.error("Super Admin role cannot be assigned from this screen.");
+      return;
+    }
+
     const mobile = form.mobile?.trim() ?? "";
 
     if (mobile && !/^[6-9]\d{9}$/.test(mobile)) {
@@ -85,6 +135,7 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
         return;
       }
     }
+
     if (!form.first_name.trim()) {
       toast.error("Please enter first name");
       return;
@@ -97,15 +148,26 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
       }
     }
 
+    const payloadCommon = {
+      reporting_manager_id: form.reporting_manager_id || null,
+      joining_date: form.joining_date || null,
+    };
+
     try {
       if (isEdit && employee) {
         await updateEmployee({
           id: employee.id,
-          body: toUpdatePayload(form),
+          body: {
+            ...toUpdatePayload(form),
+            ...payloadCommon,
+          },
         }).unwrap();
         toast.success("Employee updated successfully!");
       } else {
-        await createEmployee(form).unwrap();
+        await createEmployee({
+          ...form,
+          ...payloadCommon,
+        }).unwrap();
         toast.success("Employee created successfully!");
       }
       onClose();
@@ -130,6 +192,7 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600"
             aria-label="Close"
+            type="button"
           >
             ✕
           </button>
@@ -259,6 +322,43 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
               />
             </div>
 
+            {/* ── Reporting Manager ─────────────────────────── */}
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Reporting Manager
+              </label>
+              <select
+                value={form.reporting_manager_id ?? ""}
+                onChange={(e) =>
+                  set(
+                    "reporting_manager_id",
+                    e.target.value ? Number(e.target.value) : null,
+                  )
+                }
+                className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
+              >
+                <option value="">No Reporting Manager</option>
+                {managerOptions.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.first_name} {m.last_name ?? ""} ({m.employee_id})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* ── Joining Date ──────────────────────────────── */}
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Joining Date
+              </label>
+              <input
+                type="date"
+                value={form.joining_date ?? ""}
+                onChange={(e) => set("joining_date", e.target.value)}
+                className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
+              />
+            </div>
+
             <div className="col-span-2">
               <label className="block text-sm font-medium mb-1">
                 System Role <span className="text-red-500">*</span>
@@ -275,7 +375,6 @@ export function EmployeeModal({ open, employee, departments, onClose }: Props) {
                 <option value={2}>
                   Admin / HR (Can approve &amp; manage projects)
                 </option>
-                <option value={1}>Super Admin (Full system control)</option>
               </select>
             </div>
           </div>

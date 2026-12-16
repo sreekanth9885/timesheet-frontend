@@ -52,9 +52,15 @@ const weekStatusBadge = (status: string): { label: string; cls: string } => {
       return { label: "Approved", cls: "bg-emerald-100 text-emerald-700" };
     case "submitted":
     case "pending":
-      return { label: "Pending Review", cls: "bg-amber-100 text-amber-700" };
+    case "PENDING CAB":
+      return {
+        label: status === "PENDING CAB" ? "Pending CAB" : "Pending Review",
+        cls: "bg-amber-100 text-amber-700",
+      };
     case "rejected":
       return { label: "Rejected", cls: "bg-rose-100 text-rose-700" };
+    case "DEPLOYED":
+      return { label: "Deployed", cls: "bg-blue-100 text-blue-700" };
     case "draft":
     default:
       return { label: "Draft", cls: "bg-gray-100 text-gray-600" };
@@ -83,6 +89,12 @@ const empStatusDot = (status: string): string => {
     default:
       return "bg-gray-400";
   }
+};
+
+const typeBadge: Record<string, string> = {
+  TSK: "bg-sky-100 text-sky-700",
+  CHG: "bg-indigo-100 text-indigo-700",
+  INC: "bg-rose-100 text-rose-700",
 };
 
 const EmptyState = ({ message }: { message: string }) => (
@@ -275,8 +287,8 @@ export default function EmployeeProfilePage({
             {summary.active_tickets_total} Total
           </p>
           <p className="text-xs text-gray-500 mt-1">
-            {summary.active_tasks_count} Tasks •{" "}
-            {summary.active_incidents_count} Incidents
+            {summary.active_tasks_count} Tasks • {summary.active_changes_count}{" "}
+            Changes • {summary.active_incidents_count} Incidents
           </p>
         </div>
       </div>
@@ -300,10 +312,9 @@ export default function EmployeeProfilePage({
         </nav>
       </div>
 
-      {/* ── Tab 1: Overview & Projects ───────────────── */}
+      {/* Tab 1: Overview & Projects */}
       {activeTab === "Overview & Projects" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Left: Projects */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="text-base font-bold text-gray-900 mb-4">
               Assigned Projects & Allocation
@@ -358,7 +369,6 @@ export default function EmployeeProfilePage({
             )}
           </div>
 
-          {/* Right: Recent Activity */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h3 className="text-base font-bold text-gray-900 mb-4">
               Recent Timesheet & Overtime Activity
@@ -411,7 +421,7 @@ export default function EmployeeProfilePage({
         </div>
       )}
 
-      {/* ── Tab 2: Timesheets History ────────────────── */}
+      {/* Tab 2: Timesheets History */}
       {activeTab === "Timesheets History" && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6 border-b border-gray-100">
@@ -480,14 +490,14 @@ export default function EmployeeProfilePage({
         </div>
       )}
 
-      {/* ── Tab 3: Assigned Tickets ──────────────────── */}
+      {/* Tab 3: Assigned Tickets (TSK / CHG / INC) */}
       {activeTab === "Assigned Tickets (TSK / CHG / INC)" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {(
               [
                 ["TSK", assigned_tickets.breakdown.TSK, "Tasks"],
-                ["CHG", assigned_tickets.breakdown.CHG, "Change Requests"],
+                ["CHG", assigned_tickets.breakdown.CHG, "Changes"],
                 ["INC", assigned_tickets.breakdown.INC, "Incidents"],
               ] as const
             ).map(([key, count, label]) => (
@@ -517,57 +527,61 @@ export default function EmployeeProfilePage({
             {assigned_tickets.tickets.length === 0 ? (
               <EmptyState message="No tickets assigned yet." />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-600">
-                    <tr>
-                      <th className="text-left font-medium px-6 py-3">Task</th>
-                      <th className="text-left font-medium px-6 py-3">
-                        Project
-                      </th>
-                      <th className="text-left font-medium px-6 py-3">
-                        Priority
-                      </th>
-                      <th className="text-left font-medium px-6 py-3">
-                        Status
-                      </th>
-                      <th className="text-left font-medium px-6 py-3">Due</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {assigned_tickets.tickets.map((t) => {
-                      const badge = weekStatusBadge(t.status);
-                      return (
-                        <tr key={t.id} className="hover:bg-gray-50/50">
-                          <td className="px-6 py-3 font-medium text-gray-900">
-                            {t.name}
-                          </td>
-                          <td className="px-6 py-3 text-gray-600">
-                            {t.project_code} {t.project_name}
-                          </td>
-                          <td className="px-6 py-3 capitalize">{t.priority}</td>
-                          <td className="px-6 py-3">
+              <div className="p-4 space-y-3">
+                {assigned_tickets.tickets.map((t) => {
+                  const badge = weekStatusBadge(t.status);
+                  const tb =
+                    typeBadge[t.ticket_type] ?? "bg-gray-100 text-gray-700";
+                  return (
+                    <div
+                      key={`${t.ticket_type}-${t.id}`}
+                      className="p-4 border border-gray-100 rounded-lg bg-gray-50/50"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}`}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${tb}`}
                             >
-                              {t.status}
+                              {t.ticket_type}
                             </span>
-                          </td>
-                          <td className="px-6 py-3 text-gray-500">
-                            {fmtDate(t.due_date)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            <span className="text-xs font-semibold text-gray-500">
+                              {t.ticket_code}
+                            </span>
+                            <span className="font-semibold text-gray-900 text-sm">
+                              {t.name}
+                            </span>
+                            <span className="text-xs text-gray-500 capitalize">
+                              • Priority: {t.priority || "medium"}
+                            </span>
+                          </div>
+                          {/* Complete description visible */}
+                          <p className="text-xs text-gray-600 mt-1.5 whitespace-pre-wrap">
+                            {t.description || "No description provided."}
+                          </p>
+                          <p className="text-[11px] text-gray-400 mt-1">
+                            {t.project_code
+                              ? `${t.project_code} ${t.project_name}`
+                              : "No project"}{" "}
+                            • Due: {fmtDate(t.due_date)}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${badge.cls}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* ── Tab 4: Overtime & Approvals ──────────────── */}
+      {/* Tab 4: Overtime & Approvals */}
       {activeTab === "Overtime & Approvals" && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="p-6 border-b border-gray-100">

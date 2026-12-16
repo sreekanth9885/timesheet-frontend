@@ -14,6 +14,8 @@ export interface Employee {
   role_id: number;
   role_name?: string;
   status: EmployeeStatus;
+  reporting_manager_id?: number | null;
+  joining_date?: string | null;
 }
 
 export interface EmployeeFormData {
@@ -26,6 +28,8 @@ export interface EmployeeFormData {
   department_id: number | null;
   designation: string;
   role_id: number;
+  reporting_manager_id?: number | null;
+  joining_date?: string | null;
 }
 
 export interface EmployeeQueryParams {
@@ -87,6 +91,7 @@ export interface EmployeeProfileSummary {
   assigned_projects_names: string[];
   active_tickets_total: number;
   active_tasks_count: number;
+  active_changes_count: number;
   active_incidents_count: number;
 }
 
@@ -127,17 +132,20 @@ export interface TimesheetHistoryWeek {
 
 export interface AssignedTicket {
   id: number;
+  ticket_type: "TSK" | "CHG" | "INC";
+  ticket_code: string;
   name: string;
   description?: string | null;
-  project_id: number;
-  project_code: string;
-  project_name: string;
-  priority: string;
+  project_id?: number | null;
+  project_code?: string | null;
+  project_name?: string | null;
+  priority?: string | null;
   status: string;
-  due_date: string | null;
-  estimated_hours: number | string | null;
-  actual_hours: number | string | null;
-  created_at: string;
+  due_date?: string | null;
+  estimated_hours?: number | string | null;
+  actual_hours?: number | string | null;
+  environment?: string | null;
+  created_at?: string;
 }
 
 export interface AssignedTicketsData {
