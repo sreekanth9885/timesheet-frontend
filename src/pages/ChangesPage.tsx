@@ -1,4 +1,6 @@
+// src/pages/ChangesPage.tsx
 import { useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Plus,
   Search,
@@ -12,10 +14,19 @@ import {
   Zap,
   CheckCircle2,
 } from "lucide-react";
+import toast from "react-hot-toast";
+
 import {
   useGetChangesQuery,
   useGetChangeStatsQuery,
+  useDeleteChangeMutation,
 } from "../services/changesApi";
+import {
+  useGetDepartmentsQuery,
+  useGetProjectsQuery,
+  useGetUsersQuery,
+  useCurrentUserLookup,
+} from "../services/lookupsApi";
 import {
   ChangeTypeBadge,
   RiskBadge,
@@ -23,32 +34,11 @@ import {
 } from "../components/changes/ChangeBadges";
 import { SummaryCard } from "../components/changes/SummaryCard";
 import RequestChangeModal from "../components/changes/RequestChangeModal";
-import { useGetDepartmentsQuery, useGetProjectsQuery, useGetUsersQuery, useCurrentUserLookup } from "../services/lookupsApi";
+import { selectUser } from "../features/auth/authSlice";
+import { fmtScheduledWindow } from "../utils/changeUtils";
+import type { ChangeItem } from "../types/changeTypes";
 
 type TabKey = "all" | "pending" | "scheduled" | "implemented" | "rejected";
-
-const fmtDate = (d: Date) =>
-  d.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
-
-const fmtTime = (d: Date) =>
-  d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-
-function fmtScheduledWindow(start?: string | null, end?: string | null) {
-  if (!start) return "—";
-  const s = new Date(start);
-  if (Number.isNaN(s.getTime())) return start;
-
-  const e = end ? new Date(end) : null;
-  if (!e || Number.isNaN(e.getTime())) {
-    return `${fmtDate(s)}, ${fmtTime(s)}`;
-  }
-
-  const sameDay = s.toDateString() === e.toDateString();
-  if (sameDay) {
-    return `${fmtDate(s)}, ${fmtTime(s)} – ${fmtTime(e)}`;
-  }
-  return `${fmtDate(s)}, ${fmtTime(s)} – ${fmtDate(e)}, ${fmtTime(e)}`;
-}
 
 export default function ChangesPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("all");
@@ -57,7 +47,11 @@ export default function ChangesPage() {
   const [changeType, setChangeType] = useState("");
   const [riskLevel, setRiskLevel] = useState("");
   const [page, setPage] = useState(1);
+
+  // ◀ NEW — create / edit / delete modal state
   const [showCreate, setShowCreate] = useState(false);
+  const [editTarget, setEditTarget] = useState<ChangeItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ChangeItem | null>(null);
 
   const [filterType, filterId] = filterTarget
     ? filterTarget.split(":")
@@ -79,6 +73,14 @@ export default function ChangesPage() {
   const { data: departmentsRes } = useGetDepartmentsQuery();
   const { data: usersRes } = useGetUsersQuery();
   const currentUser = useCurrentUserLookup();
+
+  const [deleteChange, { isLoading: deleting }] = useDeleteChangeMutation();
+
+  // ◀ NEW — role check so buttons hide for employees who can't act
+  const authUser = useSelector(selectUser) as Record<string, unknown> | null;
+  const roleId = Number(authUser?.role_id ?? 0);
+  const isAdmin = roleId === 1 || roleId === 2;
+
   const stats = statsRes?.data;
   const projects = projectsRes?.data ?? [];
   const departments = departmentsRes?.data ?? [];
@@ -110,8 +112,30 @@ export default function ChangesPage() {
     },
   ];
 
-  const completed =
-    (stats?.implemented ?? 0) + (stats?.rejected ?? 0);
+  const completed = (stats?.implemented ?? 0) + (stats?.rejected ?? 0);
+
+  // ◀ NEW — mirrors backend permission gate so buttons disappear
+  // for changes the user can't touch.
+  const canModify = (c: ChangeItem) => {
+    if (isAdmin) return true;
+    if (!authUser) return false;
+    return (
+      Number(c.created_by) === Number(authUser.id) &&
+      ["DRAFT", "PENDING CAB"].includes(c.approval_status)
+    );
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteChange(deleteTarget.id).unwrap();
+      toast.success(`Deleted ${deleteTarget.change_number}`);
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { message?: string } };
+      toast.error(apiErr?.data?.message || "Delete failed");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#f8f9fc] p-6">
@@ -223,7 +247,10 @@ export default function ChangesPage() {
               </optgroup>
               <optgroup label="Departments">
                 {departments.map((d) => (
-                  <option key={`department:${d.id}`} value={`department:${d.id}`}>
+                  <option
+                    key={`department:${d.id}`}
+                    value={`department:${d.id}`}
+                  >
                     {d.name}
                   </option>
                 ))}
@@ -270,31 +297,48 @@ export default function ChangesPage() {
               <table className="w-full text-sm">
                   <thead className="border-b border-gray-100 bg-gray-50/70 text-gray-600">
                     <tr>
-                      <th className="px-5 py-3.5 text-left font-medium">Change ID</th>
+                      <th className="px-5 py-3.5 text-left font-medium">
+                        Change ID
+                      </th>
                       <th className="px-5 py-3.5 text-left font-medium">Type</th>
                       <th className="px-5 py-3.5 text-left font-medium">
                         Title & Justification
                       </th>
-                      <th className="px-5 py-3.5 text-left font-medium">Risk Level</th>
-                      <th className="px-5 py-3.5 text-left font-medium">Assigned By</th>
-                      <th className="px-5 py-3.5 text-left font-medium">Assigned To</th>
+                      <th className="px-5 py-3.5 text-left font-medium">
+                        Risk Level
+                      </th>
+                      <th className="px-5 py-3.5 text-left font-medium">
+                        Assigned By
+                      </th>
+                      <th className="px-5 py-3.5 text-left font-medium">
+                        Assigned To
+                      </th>
                       <th className="px-5 py-3.5 text-left font-medium">
                         Scheduled Window
                       </th>
-                      <th className="px-5 py-3.5 text-left font-medium">Approver</th>
-                      <th className="px-5 py-3.5 text-left font-medium">Status</th>
-                      <th className="px-5 py-3.5 text-left font-medium">Actions</th>
+                      <th className="px-5 py-3.5 text-left font-medium">
+                        Approver
+                      </th>
+                      <th className="px-5 py-3.5 text-left font-medium">
+                        Status
+                      </th>
+                      <th className="px-5 py-3.5 text-left font-medium">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {changes.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="py-12 text-center text-gray-500">
+                        <td
+                          colSpan={10}
+                          className="py-12 text-center text-gray-500"
+                        >
                           No changes found.
                         </td>
                       </tr>
                     ) : (
-                        changes.map((c) => (
+                      changes.map((c) => (
                       <tr key={c.id} className="hover:bg-gray-50/50">
                         <td className="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">
                           {c.change_number}
@@ -307,7 +351,9 @@ export default function ChangesPage() {
                             {c.title}
                           </div>
                           <div className="mt-0.5 line-clamp-1 text-xs text-gray-500">
-                            {c.business_justification || c.description || "—"}
+                            {c.business_justification ||
+                              c.description ||
+                              "—"}
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-5 py-4">
@@ -332,22 +378,28 @@ export default function ChangesPage() {
                           <StatusBadge status={c.status} />
                         </td>
                         <td className="whitespace-nowrap px-5 py-4">
-                          <div className="flex items-center gap-2 text-gray-400">
-                            <button
-                              type="button"
-                              className="rounded p-1 hover:bg-gray-100 hover:text-gray-700"
-                              title="Edit change"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              className="rounded p-1 hover:bg-rose-50 hover:text-rose-600"
-                              title="Delete change"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
+                          {canModify(c) ? (
+                            <div className="flex items-center gap-2 text-gray-400">
+                              <button
+                                type="button"
+                                onClick={() => setEditTarget(c)}
+                                className="rounded p-1 hover:bg-gray-100 hover:text-gray-700"
+                                title="Edit change"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(c)}
+                                className="rounded p-1 hover:bg-rose-50 hover:text-rose-600"
+                                title="Delete change"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-gray-400">—</span>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -397,14 +449,61 @@ export default function ChangesPage() {
         </div>
       </div>
 
-      {showCreate && (
+      {/* ◀ Create / Edit modal — key forces re-init when target changes */}
+      {(showCreate || editTarget) && (
         <RequestChangeModal
-          onClose={() => setShowCreate(false)}
+          key={editTarget?.id ?? "create"}
+          mode={editTarget ? "edit" : "create"}
+          initialData={editTarget ?? undefined}
+          onClose={() => {
+            setShowCreate(false);
+            setEditTarget(null);
+          }}
           projects={projects}
           departments={departments}
           users={users}
           currentUser={currentUser}
         />
+      )}
+
+      {/* ◀ Delete confirmation */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+            <h2 className="text-lg font-bold text-gray-900">
+              Delete change?
+            </h2>
+            <p className="mt-2 text-sm text-gray-600">
+              This will permanently delete{" "}
+              <span className="font-semibold text-gray-900">
+                {deleteTarget.change_number}
+              </span>{" "}
+              —{" "}
+              <span className="font-semibold text-gray-900">
+                {deleteTarget.title}
+              </span>
+              . This action cannot be undone.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {deleting ? "Deleting…" : "Delete Change"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

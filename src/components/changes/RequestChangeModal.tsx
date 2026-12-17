@@ -1,7 +1,12 @@
+// src/components/changes/RequestChangeModal.tsx
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { useCreateChangeMutation } from "../../services/changesApi";
-import type { LookupOption} from "../../services/lookupsApi";
+import {
+  useCreateChangeMutation,
+  useUpdateChangeMutation,
+} from "../../services/changesApi";
+import type { LookupOption } from "../../services/lookupsApi";
+import type { ChangeItem } from "../../types/changeTypes";
 
 interface RequestChangeModalProps {
   onClose: () => void;
@@ -9,6 +14,9 @@ interface RequestChangeModalProps {
   departments: LookupOption[];
   users: LookupOption[];
   currentUser?: LookupOption | null;
+  // ◀ NEW — edit-mode props
+  mode?: "create" | "edit";
+  initialData?: ChangeItem;
 }
 
 const toMySQLDateTime = (value: string): string | null => {
@@ -17,31 +25,64 @@ const toMySQLDateTime = (value: string): string | null => {
   return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
 };
 
+// ◀ NEW — convert backend datetime ("2026-12-19 09:00:00" or ISO) to
+// the value datetime-local expects ("2026-12-19T09:00").
+const toDatetimeLocal = (dt?: string | null): string => {
+  if (!dt) return "";
+  if (dt.includes("T")) return dt.slice(0, 16);
+  const [datePart, timePart] = dt.split(" ");
+  if (!datePart || !timePart) return "";
+  return `${datePart}T${timePart.slice(0, 5)}`;
+};
+
 export default function RequestChangeModal({
   onClose,
   projects,
   departments,
   users,
   currentUser,
+  mode = "create",
+  initialData,
 }: RequestChangeModalProps) {
-  const [createChange, { isLoading }] = useCreateChangeMutation();
+  const isEdit = mode === "edit" && !!initialData;
+
+  const [createChange, { isLoading: creating }] = useCreateChangeMutation();
+  const [updateChange, { isLoading: updating }] = useUpdateChangeMutation();
+  const isLoading = creating || updating;
+
   const [error, setError] = useState("");
 
   const [form, setForm] = useState({
-    target: "",
-    change_type: "NORMAL",
-    title: "",
-    priority: "MEDIUM",
-    risk_level: "MEDIUM",
-    approver_id: "",
-    assigned_by_id: currentUser?.id ? String(currentUser.id) : "",
-    assigned_to: "",
-    scheduled_start: "",
-    scheduled_end: "",
-    estimated_hours: "4.00",
-    business_justification: "",
-    action_plan: "",
-    contingency_plan: "",
+    target: initialData?.project_id
+      ? `project:${initialData.project_id}`
+      : initialData?.department_id
+        ? `department:${initialData.department_id}`
+        : "",
+    change_type: initialData?.change_type || "NORMAL",
+    title: initialData?.title || "",
+    priority: initialData?.priority || "MEDIUM",
+    risk_level: initialData?.risk_level || "MEDIUM",
+    approver_id: initialData?.approver_id
+      ? String(initialData.approver_id)
+      : "",
+    assigned_by_id: initialData?.assigned_by_id
+      ? String(initialData.assigned_by_id)
+      : currentUser?.id
+        ? String(currentUser.id)
+        : "",
+    assigned_to: initialData?.assigned_to
+      ? String(initialData.assigned_to)
+      : "",
+    scheduled_start: toDatetimeLocal(
+      initialData?.scheduled_start || initialData?.deployment_window,
+    ),
+    scheduled_end: toDatetimeLocal(initialData?.scheduled_end),
+    estimated_hours: initialData?.estimated_hours
+      ? String(initialData.estimated_hours)
+      : "4.00",
+    business_justification: initialData?.business_justification || "",
+    action_plan: initialData?.action_plan || "",
+    contingency_plan: initialData?.contingency_plan || "",
   });
 
   const set = (key: keyof typeof form, value: string) =>
@@ -53,45 +94,63 @@ export default function RequestChangeModal({
 
     const [targetType, targetId] = form.target.split(":");
 
-    try {
-      await createChange({
-        title: form.title,
-        description: form.business_justification || null,
-        project_id:
-          targetType === "project" && targetId ? Number(targetId) : null,
-        department_id:
-          targetType === "department" && targetId ? Number(targetId) : null,
-        environment: "STAGING",
-        linked_task_id: null,
-        approval_status: "PENDING CAB",
-        deployment_window: toMySQLDateTime(form.scheduled_start),
-        change_type: form.change_type as any,
-        priority: form.priority as any,
-        risk_level: form.risk_level as any,
-        approver_id: form.approver_id ? Number(form.approver_id) : null,
-        assigned_by_id: form.assigned_by_id
-          ? Number(form.assigned_by_id)
-          : currentUser?.id ?? null,
-        assigned_to: form.assigned_to ? Number(form.assigned_to) : null,
-        scheduled_start: toMySQLDateTime(form.scheduled_start),
-        scheduled_end: toMySQLDateTime(form.scheduled_end),
-        estimated_hours: form.estimated_hours
-          ? Number(form.estimated_hours)
-          : null,
-        business_justification: form.business_justification || null,
-        action_plan: form.action_plan || null,
-        contingency_plan: form.contingency_plan || null,
-      }).unwrap();
+    const payload = {
+      title: form.title,
+      description: form.business_justification || null,
+      project_id:
+        targetType === "project" && targetId ? Number(targetId) : null,
+      department_id:
+        targetType === "department" && targetId ? Number(targetId) : null,
+      environment: "STAGING" as const,
+      linked_task_id: null,
+      change_type: form.change_type as
+        | "STANDARD"
+        | "NORMAL"
+        | "EMERGENCY",
+      priority: form.priority as
+        | "LOW"
+        | "MEDIUM"
+        | "HIGH"
+        | "CRITICAL",
+      risk_level: form.risk_level as
+        | "LOW"
+        | "MEDIUM"
+        | "HIGH"
+        | "CRITICAL",
+      approver_id: form.approver_id ? Number(form.approver_id) : null,
+      assigned_by_id: form.assigned_by_id
+        ? Number(form.assigned_by_id)
+        : currentUser?.id ?? null,
+      assigned_to: form.assigned_to ? Number(form.assigned_to) : null,
+      scheduled_start: toMySQLDateTime(form.scheduled_start),
+      scheduled_end: toMySQLDateTime(form.scheduled_end),
+      deployment_window: toMySQLDateTime(form.scheduled_start),
+      estimated_hours: form.estimated_hours
+        ? Number(form.estimated_hours)
+        : null,
+      business_justification: form.business_justification || null,
+      action_plan: form.action_plan || null,
+      contingency_plan: form.contingency_plan || null,
+    };
 
+    try {
+      if (isEdit && initialData) {
+        await updateChange({ id: initialData.id, body: payload }).unwrap();
+      } else {
+        await createChange({ ...payload, approval_status: "PENDING CAB" }).unwrap();
+      }
       onClose();
     } catch (err: unknown) {
       const apiErr = err as { data?: { message?: string } };
-      setError(apiErr?.data?.message || "Failed to create change request.");
+      setError(
+        apiErr?.data?.message ||
+        `Failed to ${isEdit ? "update" : "create"} change request.`,
+      );
     }
   };
 
   const inputClass =
-    "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
+    "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-600";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -99,11 +158,12 @@ export default function RequestChangeModal({
         <div className="mb-5 flex items-start justify-between">
           <div>
             <h2 className="text-xl font-bold text-gray-900">
-              Request Change (CHG)
+              {isEdit ? `Edit Change (${initialData?.change_number})` : "Request Change (CHG)"}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              Plan and submit an operational, policy, or system modification for
-              approval.
+              {isEdit
+                ? "Update the details of this change request. Status transitions are handled separately from the Approvals page."
+                : "Plan and submit an operational, policy, or system modification for approval."}
             </p>
           </div>
           <button
@@ -125,7 +185,7 @@ export default function RequestChangeModal({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="mb-1.5 block font-medium text-gray-700">
-                Project <span className="text-rose-500">*</span>
+                Project / Department <span className="text-rose-500">*</span>
               </label>
               <select
                 required
@@ -133,14 +193,16 @@ export default function RequestChangeModal({
                 onChange={(e) => set("target", e.target.value)}
                 className={inputClass}
               >
-                <option value="">Select project</option>
+                <option value="">Select project or department</option>
+                <optgroup label="Projects">
                   {projects.map((p) => (
                     <option key={`project:${p.id}`} value={`project:${p.id}`}>
                       {p.code ? `${p.code} - ` : ""}
                       {p.name}
                     </option>
                   ))}
-                {/* <optgroup label="Departments">
+                </optgroup>
+                <optgroup label="Departments">
                   {departments.map((d) => (
                     <option
                       key={`department:${d.id}`}
@@ -149,7 +211,7 @@ export default function RequestChangeModal({
                       {d.name}
                     </option>
                   ))}
-                </optgroup> */}
+                </optgroup>
               </select>
             </div>
 
@@ -245,6 +307,8 @@ export default function RequestChangeModal({
               </label>
               <select
                 required
+                // ◀ NEW — locked on edit (immutable)
+                disabled={isEdit}
                 value={form.assigned_by_id}
                 onChange={(e) => set("assigned_by_id", e.target.value)}
                 className={inputClass}
@@ -364,7 +428,8 @@ export default function RequestChangeModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-gray-200 px-4 py-2 text-gray-700 hover:bg-gray-50"
+              disabled={isLoading}
+              className="rounded-lg border border-gray-200 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
               Cancel
             </button>
@@ -373,7 +438,13 @@ export default function RequestChangeModal({
               disabled={isLoading}
               className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {isLoading ? "Submitting…" : "Submit Change Request"}
+              {isLoading
+                ? isEdit
+                  ? "Saving…"
+                  : "Submitting…"
+                : isEdit
+                  ? "Save Changes"
+                  : "Submit Change Request"}
             </button>
           </div>
         </form>

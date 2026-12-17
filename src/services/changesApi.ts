@@ -1,3 +1,4 @@
+// src/services/changesApi.ts
 import { api } from "./api";
 import type {
   ChangeStatsResponse,
@@ -15,10 +16,12 @@ export const changesApi = api.injectEndpoints({
       }),
       providesTags: ["Changes"],
     }),
+
     getChangeStats: builder.query<ChangeStatsResponse, void>({
       query: () => "/changes/stats",
       providesTags: ["Changes"],
     }),
+
     createChange: builder.mutation<
       { success: boolean; data: { id: number; change_number: string } },
       CreateChangePayload
@@ -28,7 +31,32 @@ export const changesApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Changes"],
+      invalidatesTags: ["Changes", "Approvals"],
+    }),
+
+    // ◀ NEW — PUT /api/changes/:id
+    updateChange: builder.mutation<
+      { success: boolean; message: string },
+      { id: number; body: Partial<CreateChangePayload> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/changes/${id}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Changes", "Approvals"],
+    }),
+
+    // ◀ NEW — DELETE /api/changes/:id
+    deleteChange: builder.mutation<
+      { success: boolean; message: string },
+      number
+    >({
+      query: (id) => ({
+        url: `/changes/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Changes", "Approvals"],
     }),
   }),
 });
@@ -37,4 +65,6 @@ export const {
   useGetChangesQuery,
   useGetChangeStatsQuery,
   useCreateChangeMutation,
+  useUpdateChangeMutation,
+  useDeleteChangeMutation,
 } = changesApi;
