@@ -340,6 +340,7 @@ export const api = createApi({
     "Tasks",
     "Organizations",
     "Changes",
+    "Incidents",
   ],
 
   endpoints: (builder) => ({

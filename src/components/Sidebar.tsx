@@ -1,5 +1,6 @@
 // src/components/Sidebar.tsx
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import type { ReactNode } from "react";
 import type { RootState } from "../store";
@@ -17,10 +18,12 @@ import {
   ClipboardList,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   X,
   Shield,
   UserCircle,
   RefreshCw,
+  Layers,
 } from "lucide-react";
 
 interface NavItem {
@@ -29,6 +32,7 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   roles: string[];
+  children?: NavItem[];
 }
 
 interface SidebarProps {
@@ -45,6 +49,21 @@ const Sidebar = ({
   onCloseMobile,
 }: SidebarProps) => {
   const user = useSelector((state: RootState) => state.auth.user);
+  const location = useLocation();
+
+  // Track which collapsible groups are open
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+
+  // Auto-open WorkHub whenever a child route is active
+  useEffect(() => {
+    const isOnChild =
+      location.pathname.startsWith("/tasks") ||
+      location.pathname.startsWith("/changes") ||
+      location.pathname.startsWith("/incidents");
+    if (isOnChild) {
+      setOpenGroups((prev) => ({ ...prev, workhub: true }));
+    }
+  }, [location.pathname]);
 
   if (!user) return null;
 
@@ -83,27 +102,51 @@ const Sidebar = ({
       icon: <Clock className="w-5 h-5 shrink-0" />,
     },
     {
-      id: "tasks",
-      path: "/tasks",
-      label: "Tasks",
+      id: "projects",
+      path: "/projects",
+      label: "Projects",
       roles: ["admin", "employee"],
-      icon: <ListTodo className="w-5 h-5 shrink-0" />,
+      icon: <Briefcase className="w-5 h-5 shrink-0" />,
     },
+
+    // ─── ◀ NEW — WorkHub group (Tasks / Changes / Incidents) ──
+    {
+      id: "workhub",
+      path: "/workhub", // not a real route; used only as an anchor
+      label: "WorkHub",
+      roles: ["admin", "employee"],
+      icon: <Layers className="w-5 h-5 shrink-0" />,
+      children: [
+        {
+          id: "tasks",
+          path: "/tasks",
+          label: "Tasks",
+          roles: ["admin", "employee"],
+          icon: <ListTodo className="w-5 h-5 shrink-0" />,
+        },
+        {
+          id: "changes",
+          path: "/changes",
+          label: "Changes",
+          roles: ["admin", "employee"],
+          icon: <RefreshCw className="w-5 h-5 shrink-0" />,
+        },
+        {
+          id: "incidents",
+          path: "/incidents",
+          label: "Incidents",
+          roles: ["admin", "employee"],
+          icon: <AlertTriangle className="w-5 h-5 shrink-0" />,
+        },
+      ],
+    },
+
     {
       id: "overtime",
       path: "/overtime",
       label: "Overtime",
       roles: ["admin", "employee"],
       icon: <AlertTriangle className="w-5 h-5 shrink-0" />,
-    },
-
-    // ─── Admin only ───────────────────────────────────────────
-    {
-      id: "projects",
-      path: "/projects",
-      label: "Projects",
-      roles: ["admin", "employee"],
-      icon: <Briefcase className="w-5 h-5 shrink-0" />,
     },
     {
       id: "employees",
@@ -134,11 +177,11 @@ const Sidebar = ({
       icon: <BarChart3 className="w-5 h-5 shrink-0" />,
     },
     {
-      id: "changes",
-      path: "/changes",
-      label: "Changes",
-      roles: ["admin", "employee"],
-      icon: <RefreshCw className="w-5 h-5 shrink-0" />,
+      id: "auditLogs",
+      path: "/auditLogs",
+      label: "Audit Logs",
+      roles: ["admin"],
+      icon: <ClipboardList className="w-5 h-5 shrink-0" />,
     },
     {
       id: "settings",
@@ -146,13 +189,6 @@ const Sidebar = ({
       label: "Settings",
       roles: ["admin"],
       icon: <Settings className="w-5 h-5 shrink-0" />,
-    },
-    {
-      id: "auditLogs",
-      path: "/auditLogs",
-      label: "Audit Logs",
-      roles: ["admin"],
-      icon: <ClipboardList className="w-5 h-5 shrink-0" />,
     },
     {
       id: "profile",
@@ -177,6 +213,9 @@ const Sidebar = ({
       </div>
     );
 
+  const toggleGroup = (id: string) =>
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+
   return (
     <>
       {/* ================================
@@ -191,7 +230,7 @@ const Sidebar = ({
       )}
 
       {/* ================================
-          SIDEBAR — #14176E base with white text
+          SIDEBAR
           ================================ */}
       <aside
         className={`
@@ -288,46 +327,133 @@ const Sidebar = ({
             NAVIGATION
             ================================ */}
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1 sidebar-scroll">
-          {visibleLinks.map((link) => (
-            <NavLink
-              key={link.id}
-              to={link.path}
-              onClick={onCloseMobile}
-              title={isCollapsed ? link.label : undefined}
-              className={({ isActive }) =>
-                `
-                  flex
-                  items-center
-                  min-h-[42px]
-                  rounded-lg
-                  text-sm
-                  font-semibold
-                  transition-all
-                  duration-150
+          {visibleLinks.map((link) => {
+            const children = link.children?.filter((c) =>
+              c.roles.includes(user.role),
+            );
+            const isGroup = !!children && children.length > 0;
 
-                  ${isCollapsed ? "lg:justify-center lg:px-0" : "gap-3 px-3"}
-
-                  ${
+            /* ── Regular (non-group) link ── */
+            if (!isGroup) {
+              return (
+                <NavLink
+                  key={link.id}
+                  to={link.path}
+                  onClick={onCloseMobile}
+                  title={isCollapsed ? link.label : undefined}
+                  className={({ isActive }) =>
+                    `
+                      flex items-center min-h-[42px] rounded-lg text-sm font-semibold
+                      transition-all duration-150
+                      ${isCollapsed ? "lg:justify-center lg:px-0" : "gap-3 px-3"}
+                      ${
                     isActive
                       ? "bg-white text-[#14176E] shadow-md"
                       : "text-white/80 hover:bg-white/10 hover:text-white"
+                    }
+                    `
                   }
-                `
-              }
-            >
-              {link.icon}
-              <span
-                className={`
-                  whitespace-nowrap
-                  transition-all
-                  duration-200
-                  ${isCollapsed ? "lg:hidden" : ""}
-                `}
-              >
-                {link.label}
-              </span>
-            </NavLink>
-          ))}
+                >
+                  {link.icon}
+                  <span
+                    className={`whitespace-nowrap transition-all duration-200 ${isCollapsed ? "lg:hidden" : ""
+                      }`}
+                  >
+                    {link.label}
+                  </span>
+                </NavLink>
+              );
+            }
+
+            /* ── Collapsible group (WorkHub) ── */
+            const groupOpen = openGroups[link.id] ?? false;
+            const hasActiveChild = children.some(
+              (c) =>
+                location.pathname === c.path ||
+                location.pathname.startsWith(`${c.path}/`),
+            );
+
+            return (
+              <div key={link.id} className="space-y-1">
+                {/* Parent toggle */}
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(link.id)}
+                  title={isCollapsed ? link.label : undefined}
+                  aria-expanded={groupOpen}
+                  className={`
+                    w-full flex items-center min-h-[42px] rounded-lg text-sm font-semibold
+                    transition-all duration-150
+                    ${isCollapsed ? "lg:justify-center lg:px-0" : "gap-3 px-3"}
+                    ${hasActiveChild
+                      ? "bg-white/10 text-white"
+                      : "text-white/80 hover:bg-white/10 hover:text-white"
+                    }
+                  `}
+                >
+                  {link.icon}
+                  <span
+                    className={`whitespace-nowrap transition-all duration-200 ${isCollapsed ? "lg:hidden" : ""
+                      }`}
+                  >
+                    {link.label}
+                  </span>
+                  <ChevronDown
+                    className={`
+                      w-4 h-4 ml-auto shrink-0 transition-transform duration-200
+                      ${isCollapsed ? "lg:hidden" : ""}
+                      ${groupOpen ? "rotate-180" : ""}
+                    `}
+                  />
+                </button>
+
+                {/* Children — indented on expanded desktop, flat icons on
+                    collapsed desktop, always shown on mobile */}
+                {groupOpen && (
+                  <div
+                    className={`
+                      space-y-1
+                      ${isCollapsed
+                        ? "lg:pl-0 lg:ml-0 lg:border-l-0"
+                        : "pl-4 ml-4 border-l border-white/10"
+                      }
+                    `}
+                  >
+                    {children.map((child) => (
+                      <NavLink
+                        key={child.id}
+                        to={child.path}
+                        onClick={onCloseMobile}
+                        title={isCollapsed ? child.label : undefined}
+                        className={({ isActive }) =>
+                          `
+                            flex items-center min-h-[38px] rounded-lg text-sm font-medium
+                            transition-all duration-150
+                            ${isCollapsed
+                            ? "lg:justify-center lg:px-0"
+                            : "gap-3 px-3"
+                          }
+                            ${isActive
+                            ? "bg-white text-[#14176E] shadow-md"
+                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                          }
+                          `
+                        }
+                      >
+                        {child.icon}
+                        <span
+                          className={`whitespace-nowrap ${isCollapsed ? "lg:hidden" : ""
+                            }`}
+                        >
+                          {child.label}
+                        </span>
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
       </aside>
     </>

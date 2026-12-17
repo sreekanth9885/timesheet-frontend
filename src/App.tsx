@@ -29,6 +29,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import AuthSessionTimeout from "./components/AuthSessionTimeout";
 import ChangesPage from "./pages/ChangesPage";
+import IncidentsPage from "./pages/IncidentsPage";
 
 function RootRoute() {
   const user = useSelector(selectUser);
@@ -85,6 +86,7 @@ function App() {
             <Route path="/overtime" element={<OvertimePage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/changes" element={<ChangesPage />} />
+            <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/auditLogs" element={<AuditLogsPage />} />
             <Route path="/profile" element={<ProfileSettings />} />
