@@ -1,5 +1,10 @@
-import { api } from "../services/api";
-import type { ChangesQueryParams, ChangesResponse } from "../types/changeTypes";
+import { api } from "./api";
+import type {
+  ChangeStatsResponse,
+  ChangesQueryParams,
+  ChangesResponse,
+  CreateChangePayload,
+} from "../types/changeTypes";
 
 export const changesApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -10,7 +15,14 @@ export const changesApi = api.injectEndpoints({
       }),
       providesTags: ["Changes"],
     }),
-    createChange: builder.mutation<any, Record<string, any>>({
+    getChangeStats: builder.query<ChangeStatsResponse, void>({
+      query: () => "/changes/stats",
+      providesTags: ["Changes"],
+    }),
+    createChange: builder.mutation<
+      { success: boolean; data: { id: number; change_number: string } },
+      CreateChangePayload
+    >({
       query: (body) => ({
         url: "/changes",
         method: "POST",
@@ -21,4 +33,8 @@ export const changesApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetChangesQuery, useCreateChangeMutation } = changesApi;
+export const {
+  useGetChangesQuery,
+  useGetChangeStatsQuery,
+  useCreateChangeMutation,
+} = changesApi;

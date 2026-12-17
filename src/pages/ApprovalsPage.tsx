@@ -1,3 +1,4 @@
+// src/pages/ApprovalsPage.tsx
 import { useEffect, useState, useMemo } from "react";
 import toast from "react-hot-toast";
 
@@ -19,24 +20,22 @@ export default function ApprovalsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [bulkApproving, setBulkApproving] = useState(false);
 
-  // Modal states
   const [viewTarget, setViewTarget] = useState<GroupedTimesheet | null>(null);
   const [rejectTarget, setRejectTarget] = useState<{ id: number } | null>(null);
 
   const { data: pending, isLoading, isError } = useGetPendingApprovalsQuery();
   const [approveRequest] = useApproveRequestMutation();
 
-  // Group raw timesheets into weekly groups
   const groupedTimesheets = useMemo(() => {
     if (!pending?.timesheets) return [];
     return groupTimesheetsByWeek(pending.timesheets);
   }, [pending?.timesheets]);
 
-  // Determine current data based on active tab
   const currentData =
     activeTab === "timesheets"
       ? groupedTimesheets
-      : (pending?.[activeTab] ?? []);
+      : pending?.[activeTab] ?? [];
+
   const hasPending = currentData.length > 0;
   const currentTabConfig = TABS[activeTab];
 
@@ -46,7 +45,6 @@ export default function ApprovalsPage() {
 
   const handleApprove = async (ids: number[]) => {
     try {
-      // Loop through all IDs in the group (e.g., all days in a week) and approve them
       await Promise.all(
         ids.map((id) =>
           approveRequest({
@@ -66,7 +64,6 @@ export default function ApprovalsPage() {
     if (!hasPending || bulkApproving) return;
     setBulkApproving(true);
     try {
-      // Flatten all IDs from all visible groups
       const allIds =
         activeTab === "timesheets"
           ? (currentData as GroupedTimesheet[]).flatMap((g) =>
@@ -101,7 +98,7 @@ export default function ApprovalsPage() {
           </h1>
           <p className="text-sm text-gray-500 mt-1">
             Review and process submitted employee timesheets, self-created
-            tasks, and overtime claims.
+            tasks, overtime claims, and change requests.
           </p>
         </div>
 
@@ -122,6 +119,7 @@ export default function ApprovalsPage() {
             timesheets: groupedTimesheets as any,
             tasks: pending?.tasks || [],
             overtime: pending?.overtime || [],
+            changes: pending?.changes || [],
           }}
           onChange={setActiveTab}
         />
@@ -139,7 +137,7 @@ export default function ApprovalsPage() {
             <ApprovalTable
               activeTab={activeTab}
               data={currentData}
-              columns={currentTabConfig.columns} // Pass columns for Tasks/Overtime
+                  columns={currentTabConfig.columns}
               entity_type={currentTabConfig.entity_type}
               page={page}
               pageSize={pageSize}

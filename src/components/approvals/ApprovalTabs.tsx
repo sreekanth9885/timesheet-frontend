@@ -10,7 +10,8 @@ interface Props {
 const ORDER: ApprovalTab[] = [
   "timesheets",
   "tasks",
-  // "overtime"
+  "changes",   // ◀ NEW
+  // "overtime",
 ];
 
 export function ApprovalTabs({ activeTab, counts, onChange }: Props) {
@@ -18,7 +19,6 @@ export function ApprovalTabs({ activeTab, counts, onChange }: Props) {
     <div className="flex items-center gap-1 border-b border-gray-200 px-4 bg-white">
       {ORDER.map((tab) => {
         const config = TABS[tab];
-        // counts[tab] should be an array or grouped array
         const count = counts[tab]?.length ?? 0;
         const active = tab === activeTab;
 

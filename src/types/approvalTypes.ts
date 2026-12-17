@@ -1,6 +1,9 @@
 // src/types/approvalTypes.ts
-export type ApprovalTab = "timesheets" | "tasks" | "overtime";
-export type ApprovalEntityType = "timesheet" | "task" | "overtime";
+
+export type ApprovalTab = "timesheets" | "tasks" | "overtime" | "changes";
+
+// ◀ FIX — "change" added so TABS.changes.entity_type is assignable
+export type ApprovalEntityType = "timesheet" | "task" | "overtime" | "change";
 
 export interface PendingTimesheetEntry {
   id: number;
@@ -19,7 +22,7 @@ export interface PendingTimesheetEntry {
 }
 
 export interface GroupedTimesheet {
-  id: string; // composite key e.g., "12-2026-W50"
+  id: string;
   employee_id: number;
   first_name: string;
   last_name?: string;
@@ -32,13 +35,12 @@ export interface GroupedTimesheet {
   entries: PendingTimesheetEntry[];
 }
 
-// 🔥 ADDED: PendingTask interface
 export interface PendingTask {
   id: number;
   employee_id: number;
   first_name: string;
   last_name?: string;
-  name: string; // Task title
+  name: string;
   project_name?: string;
   estimated_hours?: number;
 }
@@ -53,10 +55,42 @@ export interface PendingOvertime {
   reason?: string;
 }
 
+// ◀ NEW — shape matches the SELECT in approvalsController.getPending
+export interface PendingChange {
+  id: number;
+  change_number: string;
+  title: string;
+  description?: string | null;
+  change_type: "STANDARD" | "NORMAL" | "EMERGENCY";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  risk_level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  approval_status:
+    | "DRAFT"
+    | "PENDING CAB"
+    | "APPROVED"
+    | "DEPLOYED"
+    | "REJECTED";
+  scheduled_start: string | null;
+  scheduled_end: string | null;
+  deployment_window: string;
+  business_justification?: string | null;
+  estimated_hours?: number | string | null;
+  approver_id?: number | null;
+  project_id?: number | null;
+  project_code?: string | null;
+  project_name?: string | null;
+  assigned_to?: number | null;
+  assigned_to_name?: string | null;
+  assigned_by_id?: number | null;
+  assigned_by_name?: string | null;
+  created_by?: number | null;
+}
+
 export interface PendingApprovals {
-  timesheets: PendingTimesheetEntry[]; // Raw data from API
-  tasks: PendingTask[]; // 🔥 Updated from any[] to PendingTask[]
+  timesheets: PendingTimesheetEntry[];
+  tasks: PendingTask[];
   overtime: PendingOvertime[];
+  changes: PendingChange[];
 }
 
 export interface ApprovalDecision {

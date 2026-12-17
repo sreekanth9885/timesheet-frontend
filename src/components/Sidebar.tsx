@@ -137,7 +137,7 @@ const Sidebar = ({
       id: "changes",
       path: "/changes",
       label: "Changes",
-      roles: ["admin"],
+      roles: ["admin", "employee"],
       icon: <RefreshCw className="w-5 h-5 shrink-0" />,
     },
     {

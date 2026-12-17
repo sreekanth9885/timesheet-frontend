@@ -1,11 +1,17 @@
-import { api } from "../services/api";
+// src/services/approvalsApi.ts
+import { api } from "./api";
 import type {
   ApiResponse,
   ApprovalDecision,
   PendingApprovals,
 } from "../types/approvalTypes";
 
-const EMPTY: PendingApprovals = { timesheets: [], tasks: [], overtime: [] };
+const EMPTY: PendingApprovals = {
+  timesheets: [],
+  tasks: [],
+  overtime: [],
+  changes: [],
+};
 
 export const approvalsApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -22,13 +28,13 @@ export const approvalsApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      // 🔥 ADDED "Overtime" here because timesheet approval affects overtime records
       invalidatesTags: [
         "Approvals",
         "Dashboard",
         "Timesheets",
         "Tasks",
         "Overtime",
+        "Changes",
       ],
     }),
 
@@ -44,6 +50,7 @@ export const approvalsApi = api.injectEndpoints({
         "Timesheets",
         "Tasks",
         "Overtime",
+        "Changes",
       ],
     }),
   }),

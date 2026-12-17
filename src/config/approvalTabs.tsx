@@ -1,75 +1,32 @@
 // src/config/approvalTabs.ts
+import type { ReactNode } from "react";
 import type {
   ApprovalEntityType,
   ApprovalTab,
-  PendingOvertime,
-  PendingTask,
-  PendingTimesheetEntry,
 } from "../types/approvalTypes";
+import {
+  ChangeTypeBadge,
+  RiskBadge,
+} from "../components/changes/ChangeBadges";
+import { fmtScheduledWindow } from "../utils/changeUtils";
+
 export interface ColumnDef {
   key: string;
   label: string;
-  render: (row: any) => React.ReactNode;
+  render: (row: any) => ReactNode;
 }
 
-export interface TabConfig {
+interface TabConfig {
   label: string;
   entity_type: ApprovalEntityType;
   columns: ColumnDef[];
 }
 
-const formatDate = (val?: string) => (val ? val.split("T")[0] : "—");
-
 export const TABS: Record<ApprovalTab, TabConfig> = {
   timesheets: {
     label: "Timesheets",
     entity_type: "timesheet",
-    columns: [
-      {
-        key: "employee",
-        label: "Employee",
-        render: (row: PendingTimesheetEntry) => (
-          <div className="font-semibold text-gray-800">
-            {row.first_name} {row.last_name ?? ""}
-          </div>
-        ),
-      },
-      {
-        key: "project_name",
-        label: "Project",
-        render: (row: PendingTimesheetEntry) => row.project_name ?? "—",
-      },
-      {
-        key: "date",
-        label: "Date",
-        render: (row: PendingTimesheetEntry) => formatDate(row.date),
-      },
-      {
-        key: "total_hours",
-        label: "Total Hours",
-        render: (row: PendingTimesheetEntry) => {
-          const h = Number(row.total_hours ?? 0);
-          return (
-            <span
-              className={`font-semibold text-[15px] ${
-                h > 8 ? "text-amber-600" : "text-gray-800"
-              }`}
-            >
-              {h.toFixed(1)}h
-            </span>
-          );
-        },
-      },
-      {
-        key: "description",
-        label: "Work Summary",
-        render: (row: PendingTimesheetEntry) => (
-          <div className="max-w-[250px] text-[13px] text-gray-500 truncate">
-            {row.description || "—"}
-          </div>
-        ),
-      },
-    ],
+    columns: [], // custom UI in ApprovalTable — unused
   },
 
   tasks: {
@@ -77,28 +34,34 @@ export const TABS: Record<ApprovalTab, TabConfig> = {
     entity_type: "task",
     columns: [
       {
-        key: "created_by",
-        label: "Created By",
-        render: (row: PendingTask) => (
-          <div className="font-semibold text-gray-800">
-            {row.first_name} {row.last_name ?? ""}
-          </div>
+        key: "employee",
+        label: "Employee",
+        render: (r) => (
+          <span className="font-medium text-gray-900">
+            {r.first_name} {r.last_name ?? ""}
+          </span>
         ),
       },
       {
         key: "name",
-        label: "Task Title",
-        render: (row: PendingTask) => row.name,
-      },
-      {
-        key: "project_name",
-        label: "Project",
-        render: (row: PendingTask) => row.project_name ?? "—",
+        label: "Task",
+        render: (r) => (
+          <div>
+            <div className="font-medium text-gray-900">{r.name}</div>
+            {r.project_name && (
+              <div className="text-xs text-gray-500">{r.project_name}</div>
+            )}
+          </div>
+        ),
       },
       {
         key: "estimated_hours",
-        label: "Est. Hours",
-        render: (row: PendingTask) => `${row.estimated_hours ?? 0}h`,
+        label: "Estimated Hours",
+        render: (r) => (
+          <span className="text-gray-700">
+            {r.estimated_hours != null ? `${r.estimated_hours} hrs` : "—"}
+          </span>
+        ),
       },
     ],
   },
@@ -110,33 +73,109 @@ export const TABS: Record<ApprovalTab, TabConfig> = {
       {
         key: "employee",
         label: "Employee",
-        render: (row: PendingOvertime) => (
-          <div className="font-semibold text-gray-800">
-            {row.first_name} {row.last_name ?? ""}
-          </div>
+        render: (r) => (
+          <span className="font-medium text-gray-900">
+            {r.first_name} {r.last_name ?? ""}
+          </span>
         ),
       },
       {
         key: "date",
         label: "Date",
-        render: (row: PendingOvertime) => formatDate(row.date),
+        render: (r) => <span className="text-gray-700">{r.date ?? "—"}</span>,
       },
       {
         key: "extra_hours",
-        label: "OT Hours",
-        render: (row: PendingOvertime) => (
-          <span className="font-semibold text-amber-600">
-            +{row.extra_hours}h
-          </span>
+        label: "Extra Hours",
+        render: (r) => (
+          <span className="text-gray-700">{r.extra_hours ?? "—"} hrs</span>
         ),
       },
       {
         key: "reason",
         label: "Reason",
-        render: (row: PendingOvertime) => (
-          <div className="max-w-[250px] text-[13px] truncate">
-            {row.reason || "—"}
+        render: (r) => (
+          <span className="text-gray-700 line-clamp-2">{r.reason ?? "—"}</span>
+        ),
+      },
+    ],
+  },
+
+  changes: {
+    label: "Changes",
+    entity_type: "change",
+    columns: [
+      {
+        key: "change_number",
+        label: "Change ID",
+        render: (r) => (
+          <span className="font-semibold text-gray-900 whitespace-nowrap">
+            {r.change_number}
+          </span>
+        ),
+      },
+      {
+        key: "type",
+        label: "Type",
+        render: (r) => <ChangeTypeBadge type={r.change_type} />,
+      },
+      {
+        key: "title",
+        label: "Title & Justification",
+        render: (r) => (
+          <div className="max-w-xs">
+            <div className="font-medium text-gray-900 line-clamp-1">
+              {r.title}
+            </div>
+            <div className="text-xs text-gray-500 line-clamp-1">
+              {r.business_justification || r.description || "—"}
+            </div>
           </div>
+        ),
+      },
+      {
+        key: "risk",
+        label: "Risk",
+        render: (r) => <RiskBadge risk={r.risk_level} />,
+      },
+      {
+        key: "project",
+        label: "Project",
+        render: (r) => (
+          <span className="text-gray-700">
+            {r.project_code ? `${r.project_code} - ` : ""}
+            {r.project_name || "—"}
+          </span>
+        ),
+      },
+      {
+        key: "assigned_by",
+        label: "Assigned By",
+        render: (r) => (
+          <span className="text-gray-700 whitespace-nowrap">
+            {r.assigned_by_name || "—"}
+          </span>
+        ),
+      },
+      {
+        key: "assigned_to",
+        label: "Assigned To",
+        render: (r) => (
+          <span className="text-gray-700 whitespace-nowrap">
+            {r.assigned_to_name || "—"}
+          </span>
+        ),
+      },
+      {
+        key: "scheduled",
+        label: "Scheduled Window",
+        render: (r) => (
+          <span className="text-gray-700 whitespace-nowrap">
+            {fmtScheduledWindow(
+              r.scheduled_start || r.deployment_window,
+              r.scheduled_end,
+            )}
+          </span>
         ),
       },
     ],
