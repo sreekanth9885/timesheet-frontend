@@ -112,7 +112,9 @@ export default function EmployeeProfilePage({
     data: profileRes,
     isLoading,
     isError,
-  } = useGetEmployeeProfileQuery(employee.id);
+  } = useGetEmployeeProfileQuery(employee.id, {
+    refetchOnMountOrArgChange: true,
+  });
 
   if (isLoading) {
     return (
@@ -377,7 +379,7 @@ export default function EmployeeProfilePage({
               <EmptyState message="No recent timesheet activity." />
             ) : (
               <div className="space-y-4">
-                {recent.map((act) => {
+                {recent.slice(0, 2).map((act) => {
                   const badge = weekStatusBadge(act.status);
                   const ot = toNum(act.overtime_hours);
                   return (

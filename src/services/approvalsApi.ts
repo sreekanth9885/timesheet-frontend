@@ -35,6 +35,7 @@ export const approvalsApi = api.injectEndpoints({
         "Tasks",
         "Overtime",
         "Changes",
+        "Employees",
       ],
     }),
 
@@ -51,6 +52,7 @@ export const approvalsApi = api.injectEndpoints({
         "Tasks",
         "Overtime",
         "Changes",
+        "Employees",
       ],
     }),
   }),
