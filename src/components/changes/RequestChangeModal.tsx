@@ -5,8 +5,10 @@ import {
   useCreateChangeMutation,
   useUpdateChangeMutation,
 } from "../../services/changesApi";
+import { useGetEmployeeDirectoryQuery } from "../../services/employeesApi";
 import type { LookupOption } from "../../services/lookupsApi";
 import type { ChangeItem } from "../../types/changeTypes";
+import type { Employee } from "../../types/employeeTypes";
 
 interface RequestChangeModalProps {
   onClose: () => void;
@@ -14,7 +16,6 @@ interface RequestChangeModalProps {
   departments: LookupOption[];
   users: LookupOption[];
   currentUser?: LookupOption | null;
-  // ◀ NEW — edit-mode props
   mode?: "create" | "edit";
   initialData?: ChangeItem;
 }
@@ -25,14 +26,27 @@ const toMySQLDateTime = (value: string): string | null => {
   return withSpace.length === 16 ? `${withSpace}:00` : withSpace;
 };
 
-// ◀ NEW — convert backend datetime ("2026-12-19 09:00:00" or ISO) to
-// the value datetime-local expects ("2026-12-19T09:00").
 const toDatetimeLocal = (dt?: string | null): string => {
   if (!dt) return "";
   if (dt.includes("T")) return dt.slice(0, 16);
   const [datePart, timePart] = dt.split(" ");
   if (!datePart || !timePart) return "";
   return `${datePart}T${timePart.slice(0, 5)}`;
+};
+
+/* Roles allowed to approve a Change */
+const APPROVER_ROLE_IDS = new Set([1, 2]); // 1 = SUPER_ADMIN, 2 = ADMIN
+
+const nowLocalMinute = (): string => {
+  const now = new Date();
+  const shifted = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return shifted.toISOString().slice(0, 16);
+};
+
+const isPast = (localDateTime: string): boolean => {
+  if (!localDateTime) return false;
+  const dt = new Date(localDateTime);
+  return dt.getTime() < Date.now();
 };
 
 export default function RequestChangeModal({
@@ -51,6 +65,26 @@ export default function RequestChangeModal({
   const isLoading = creating || updating;
 
   const [error, setError] = useState("");
+
+  /* ── Fetch the full employee directory so we have role_id ── */
+  const { data: employeeDirectory = [] } = useGetEmployeeDirectoryQuery({
+    limit: 1000,
+  });
+
+  /* ── Approver candidates: Admin or Super Admin only ── */
+  const approverUsers = employeeDirectory
+    .filter((e: Employee) => APPROVER_ROLE_IDS.has(Number(e.role_id)))
+    .map((e: Employee) => ({
+      id: e.id,
+      name:
+        `${e.first_name ?? ""} ${e.last_name ?? ""}`.trim() ||
+        e.email ||
+        `User ${e.id}`,
+    }));
+
+  const initialScheduledStart = toDatetimeLocal(
+    initialData?.scheduled_start || initialData?.deployment_window,
+  );
 
   const [form, setForm] = useState({
     target: initialData?.project_id
@@ -73,9 +107,7 @@ export default function RequestChangeModal({
     assigned_to: initialData?.assigned_to
       ? String(initialData.assigned_to)
       : "",
-    scheduled_start: toDatetimeLocal(
-      initialData?.scheduled_start || initialData?.deployment_window,
-    ),
+    scheduled_start: initialScheduledStart,
     scheduled_end: toDatetimeLocal(initialData?.scheduled_end),
     estimated_hours: initialData?.estimated_hours
       ? String(initialData.estimated_hours)
@@ -88,9 +120,31 @@ export default function RequestChangeModal({
   const set = (key: keyof typeof form, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
+  const assignedByDisplay =
+    isEdit && initialData?.assigned_by_name
+      ? initialData.assigned_by_name
+      : currentUser?.name || "—";
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (form.scheduled_start) {
+      const changedFromInitial = form.scheduled_start !== initialScheduledStart;
+      if (isPast(form.scheduled_start) && (!isEdit || changedFromInitial)) {
+        setError(
+          "Scheduled Start cannot be in the past. Please pick a future date/time.",
+        );
+        return;
+      }
+    }
+
+    if (form.scheduled_end && form.scheduled_start) {
+      if (new Date(form.scheduled_end) <= new Date(form.scheduled_start)) {
+        setError("Scheduled End must be after Scheduled Start.");
+        return;
+      }
+    }
 
     const [targetType, targetId] = form.target.split(":");
 
@@ -103,24 +157,13 @@ export default function RequestChangeModal({
         targetType === "department" && targetId ? Number(targetId) : null,
       environment: "STAGING" as const,
       linked_task_id: null,
-      change_type: form.change_type as
-        | "STANDARD"
-        | "NORMAL"
-        | "EMERGENCY",
-      priority: form.priority as
-        | "LOW"
-        | "MEDIUM"
-        | "HIGH"
-        | "CRITICAL",
-      risk_level: form.risk_level as
-        | "LOW"
-        | "MEDIUM"
-        | "HIGH"
-        | "CRITICAL",
+      change_type: form.change_type as "STANDARD" | "NORMAL" | "EMERGENCY",
+      priority: form.priority as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL",
+      risk_level: form.risk_level as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL",
       approver_id: form.approver_id ? Number(form.approver_id) : null,
       assigned_by_id: form.assigned_by_id
         ? Number(form.assigned_by_id)
-        : currentUser?.id ?? null,
+        : (currentUser?.id ?? null),
       assigned_to: form.assigned_to ? Number(form.assigned_to) : null,
       scheduled_start: toMySQLDateTime(form.scheduled_start),
       scheduled_end: toMySQLDateTime(form.scheduled_end),
@@ -137,14 +180,17 @@ export default function RequestChangeModal({
       if (isEdit && initialData) {
         await updateChange({ id: initialData.id, body: payload }).unwrap();
       } else {
-        await createChange({ ...payload, approval_status: "PENDING CAB" }).unwrap();
+        await createChange({
+          ...payload,
+          approval_status: "PENDING CAB",
+        }).unwrap();
       }
       onClose();
     } catch (err: unknown) {
       const apiErr = err as { data?: { message?: string } };
       setError(
         apiErr?.data?.message ||
-        `Failed to ${isEdit ? "update" : "create"} change request.`,
+          `Failed to ${isEdit ? "update" : "create"} change request.`,
       );
     }
   };
@@ -158,11 +204,13 @@ export default function RequestChangeModal({
         <div className="mb-5 flex items-start justify-between">
           <div>
             <h2 className="text-xl font-bold text-gray-900">
-              {isEdit ? `Edit Change (${initialData?.change_number})` : "Request Change (CHG)"}
+              {isEdit
+                ? `Edit Change (${initialData?.change_number})`
+                : "Request Change (CHG)"}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
               {isEdit
-                ? "Update the details of this change request. Status transitions are handled separately from the Approvals page."
+                ? "Update the details of this change request. Status transitions are handled from the View drawer."
                 : "Plan and submit an operational, policy, or system modification for approval."}
             </p>
           </div>
@@ -280,6 +328,7 @@ export default function RequestChangeModal({
               </select>
             </div>
 
+            {/* ◀ Approver: Admin + Super Admin only */}
             <div>
               <label className="mb-1.5 block font-medium text-gray-700">
                 Approver <span className="text-rose-500">*</span>
@@ -291,12 +340,17 @@ export default function RequestChangeModal({
                 className={inputClass}
               >
                 <option value="">Select approver</option>
-                {users.map((u) => (
+                {approverUsers.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}
                   </option>
                 ))}
               </select>
+              {approverUsers.length === 0 && (
+                <p className="mt-1 text-xs text-rose-600">
+                  No admin users available in this organization.
+                </p>
+              )}
             </div>
           </div>
 
@@ -305,23 +359,20 @@ export default function RequestChangeModal({
               <label className="mb-1.5 block font-medium text-gray-700">
                 Assigned By <span className="text-rose-500">*</span>
               </label>
-              <select
-                required
-                // ◀ NEW — locked on edit (immutable)
-                disabled={isEdit}
-                value={form.assigned_by_id}
-                onChange={(e) => set("assigned_by_id", e.target.value)}
+              <input
+                type="text"
+                value={assignedByDisplay}
+                disabled
+                readOnly
                 className={inputClass}
-              >
-                <option value="">Auto-filled from login</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
+              />
+              <input type="hidden" value={form.assigned_by_id} />
+              <p className="mt-1 text-xs text-gray-500">
+                Auto-filled with the logged-in user and cannot be changed.
+              </p>
             </div>
 
+            {/* Assigned To: still uses `users` (everyone is assignable) */}
             <div>
               <label className="mb-1.5 block font-medium text-gray-700">
                 Assigned To <span className="text-rose-500">*</span>
@@ -350,10 +401,16 @@ export default function RequestChangeModal({
               <input
                 required
                 type="datetime-local"
+                min={isEdit ? undefined : nowLocalMinute()}
                 value={form.scheduled_start}
                 onChange={(e) => set("scheduled_start", e.target.value)}
                 className={inputClass}
               />
+              {!isEdit && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Past dates are disabled.
+                </p>
+              )}
             </div>
 
             <div>
@@ -363,6 +420,7 @@ export default function RequestChangeModal({
               <input
                 required
                 type="datetime-local"
+                min={form.scheduled_start || undefined}
                 value={form.scheduled_end}
                 onChange={(e) => set("scheduled_end", e.target.value)}
                 className={inputClass}

@@ -1,4 +1,3 @@
-// src/services/changesApi.ts
 import { api } from "./api";
 import type {
   ChangeStatsResponse,
@@ -34,7 +33,6 @@ export const changesApi = api.injectEndpoints({
       invalidatesTags: ["Changes", "Approvals"],
     }),
 
-    // ◀ NEW — PUT /api/changes/:id
     updateChange: builder.mutation<
       { success: boolean; message: string },
       { id: number; body: Partial<CreateChangePayload> }
@@ -47,7 +45,6 @@ export const changesApi = api.injectEndpoints({
       invalidatesTags: ["Changes", "Approvals"],
     }),
 
-    // ◀ NEW — DELETE /api/changes/:id
     deleteChange: builder.mutation<
       { success: boolean; message: string },
       number
@@ -55,6 +52,17 @@ export const changesApi = api.injectEndpoints({
       query: (id) => ({
         url: `/changes/${id}`,
         method: "DELETE",
+      }),
+      invalidatesTags: ["Changes", "Approvals"],
+    }),
+    updateChangeStatus: builder.mutation<
+      { success: boolean; message: string },
+      { id: number; status: "IN_PROGRESS" | "IMPLEMENTED" }
+    >({
+      query: ({ id, status }) => ({
+        url: `/changes/${id}/status`,
+        method: "PATCH",
+        body: { status },
       }),
       invalidatesTags: ["Changes", "Approvals"],
     }),
@@ -67,4 +75,5 @@ export const {
   useCreateChangeMutation,
   useUpdateChangeMutation,
   useDeleteChangeMutation,
+  useUpdateChangeStatusMutation,
 } = changesApi;
