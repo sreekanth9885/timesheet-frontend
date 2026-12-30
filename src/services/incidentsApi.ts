@@ -3,16 +3,19 @@ import { api } from "./api";
 import type {
   CreateIncidentPayload,
   IncidentStatsResponse,
+  IncidentStatus,
   IncidentsQueryParams,
   IncidentsResponse,
 } from "../types/incidentTypes";
 
 export const incidentsApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getIncidents: builder.query<IncidentsResponse, IncidentsQueryParams | void>({
-      query: (params) => ({ url: "/incidents", params: params ?? {} }),
-      providesTags: ["Incidents"],
-    }),
+    getIncidents: builder.query<IncidentsResponse, IncidentsQueryParams | void>(
+      {
+        query: (params) => ({ url: "/incidents", params: params ?? {} }),
+        providesTags: ["Incidents"],
+      },
+    ),
 
     getIncidentStats: builder.query<IncidentStatsResponse, void>({
       query: () => "/incidents/stats",
@@ -46,6 +49,24 @@ export const incidentsApi = api.injectEndpoints({
       query: (id) => ({ url: `/incidents/${id}`, method: "DELETE" }),
       invalidatesTags: ["Incidents", "Dashboard"],
     }),
+
+    // ◀ NEW — status transition for assignee / admin
+    updateIncidentStatus: builder.mutation<
+      { success: boolean; message: string },
+      {
+        id: number;
+        status: IncidentStatus;
+        root_cause?: string;
+        resolution_action?: string;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/incidents/${id}/status`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Incidents", "Dashboard"],
+    }),
   }),
 });
 
@@ -55,4 +76,5 @@ export const {
   useCreateIncidentMutation,
   useUpdateIncidentMutation,
   useDeleteIncidentMutation,
+  useUpdateIncidentStatusMutation, // ◀ NEW
 } = incidentsApi;

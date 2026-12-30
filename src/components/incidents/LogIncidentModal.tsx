@@ -31,7 +31,16 @@ const toDatetimeLocal = (dt?: string | null): string => {
   if (iso.length >= 16) return iso.slice(0, 16);
   return "";
 };
+const nowLocalMinute = (): string => {
+  const now = new Date();
+  const shifted = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return shifted.toISOString().slice(0, 16);
+};
 
+const isPast = (localDateTime: string): boolean => {
+  if (!localDateTime) return false;
+  return new Date(localDateTime).getTime() < Date.now();
+};
 export default function LogIncidentModal({
   onClose,
   projects,
@@ -79,13 +88,27 @@ export default function LogIncidentModal({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
-
+    if (form.target_resolution) {
+      const initialTarget = toDatetimeLocal(initialData?.target_resolution);
+      const changedFromInitial = form.target_resolution !== initialTarget;
+      if (isPast(form.target_resolution) && (!isEdit || changedFromInitial)) {
+        setError(
+          "Target Resolution cannot be in the past. Please pick a future date/time.",
+        );
+        return;
+      }
+    }
     const [targetType, targetId] = form.target.split(":");
     const willBeResolved =
       isEdit && ["resolved", "closed"].includes(form.status);
 
-    if (willBeResolved && (!form.root_cause.trim() || !form.resolution_action.trim())) {
-      setError("Root cause and resolution action are required when resolving or closing.");
+    if (
+      willBeResolved &&
+      (!form.root_cause.trim() || !form.resolution_action.trim())
+    ) {
+      setError(
+        "Root cause and resolution action are required when resolving or closing.",
+      );
       return;
     }
 
@@ -94,7 +117,8 @@ export default function LogIncidentModal({
       description: form.description || null,
       severity: form.severity as any,
       priority: form.priority as any,
-      project_id: targetType === "project" && targetId ? Number(targetId) : null,
+      project_id:
+        targetType === "project" && targetId ? Number(targetId) : null,
       department_id:
         targetType === "department" && targetId ? Number(targetId) : null,
       target_resolution: toMySQLDateTime(form.target_resolution),
@@ -255,10 +279,16 @@ export default function LogIncidentModal({
               <input
                 required
                 type="datetime-local"
+                min={isEdit ? undefined : nowLocalMinute()}
                 value={form.target_resolution}
                 onChange={(e) => set("target_resolution", e.target.value)}
                 className={inputClass}
               />
+              {!isEdit && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Past dates are disabled.
+                </p>
+              )}
             </div>
 
             <div>

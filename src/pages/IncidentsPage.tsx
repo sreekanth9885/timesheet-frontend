@@ -11,6 +11,7 @@ import {
   Trash2,
   AlertTriangle,
   Timer,
+  Eye,
   ShieldCheck,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -26,7 +27,10 @@ import {
   useGetUsersQuery,
   useCurrentUserLookup,
 } from "../services/lookupsApi";
-import { SeverityBadge, StatusBadge } from "../components/incidents/IncidentBadges";
+import {
+  SeverityBadge,
+  StatusBadge,
+} from "../components/incidents/IncidentBadges";
 import { SummaryCard } from "../components/changes/SummaryCard";
 import LogIncidentModal from "../components/incidents/LogIncidentModal";
 import { selectUser } from "../features/auth/authSlice";
@@ -35,11 +39,8 @@ import {
   formatTargetBy,
   targetColorClass,
 } from "../utils/incidentUtils";
-import type {
-  IncidentItem,
-  IncidentStatusGroup,
-} from "../types/incidentTypes";
-
+import type { IncidentItem, IncidentStatusGroup } from "../types/incidentTypes";
+import ViewIncidentDrawer from "../components/incidents/ViewIncidentDrawer";
 type TabKey = IncidentStatusGroup;
 
 export default function IncidentsPage() {
@@ -54,12 +55,16 @@ export default function IncidentsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [editTarget, setEditTarget] = useState<IncidentItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IncidentItem | null>(null);
-
+  const [viewTarget, setViewTarget] = useState<IncidentItem | null>(null);
   const [filterType, filterId] = filterTarget
     ? filterTarget.split(":")
     : ["", ""];
 
-  const { data: res, isLoading, isFetching } = useGetIncidentsQuery({
+  const {
+    data: res,
+    isLoading,
+    isFetching,
+  } = useGetIncidentsQuery({
     page,
     limit: 10,
     search,
@@ -144,9 +149,17 @@ export default function IncidentsPage() {
   const canDelete = (i: IncidentItem) => {
     if (isAdmin) return true;
     if (!authUser) return false;
-    return Number(i.created_by) === Number(authUser.id) && i.status !== "closed";
+    return (
+      Number(i.created_by) === Number(authUser.id) && i.status !== "closed"
+    );
   };
-
+  /* ◀ NEW — can this user transition the incident status? */
+  const canActOnIncident = (i: IncidentItem) => {
+    if (!authUser) return false;
+    if (isAdmin) return true;
+    const uid = Number(authUser.id);
+    return Number(i.assigned_to) === uid || Number(i.created_by) === uid;
+  };
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     try {
@@ -161,10 +174,12 @@ export default function IncidentsPage() {
 
   const activeSubtitle = (() => {
     const parts: string[] = [];
-    if ((stats?.active_major ?? 0) > 0) parts.push(`${stats?.active_major} Major`);
+    if ((stats?.active_major ?? 0) > 0)
+      parts.push(`${stats?.active_major} Major`);
     if ((stats?.active_moderate ?? 0) > 0)
       parts.push(`${stats?.active_moderate} Moderate`);
-    if ((stats?.active_minor ?? 0) > 0) parts.push(`${stats?.active_minor} Minor`);
+    if ((stats?.active_minor ?? 0) > 0)
+      parts.push(`${stats?.active_minor} Minor`);
     return parts.join(" • ") || "No active incidents";
   })();
 
@@ -342,8 +357,7 @@ export default function IncidentsPage() {
           {/* Table */}
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-gray-500">
-              <Loader2 className="animate-spin" size={16} /> Loading
-              incidents…
+              <Loader2 className="animate-spin" size={16} /> Loading incidents…
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -429,32 +443,38 @@ export default function IncidentsPage() {
                             <StatusBadge status={i.status} />
                           </td>
                           <td className="whitespace-nowrap px-5 py-4">
-                            {canModify(i) || canDelete(i) ? (
-                              <div className="flex items-center gap-2 text-gray-400">
-                                {canModify(i) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditTarget(i)}
-                                    className="rounded p-1 hover:bg-gray-100 hover:text-gray-700"
-                                    title="Edit incident"
-                                  >
-                                    <Pencil size={15} />
-                                  </button>
-                                )}
-                                {canDelete(i) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeleteTarget(i)}
-                                    className="rounded p-1 hover:bg-rose-50 hover:text-rose-600"
-                                    title="Delete incident"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-xs text-gray-400">—</span>
-                            )}
+                            <div className="flex items-center gap-2 text-gray-400">
+                              {/* ◀ View — visible to everyone */}
+                              <button
+                                type="button"
+                                onClick={() => setViewTarget(i)}
+                                className="rounded p-1 hover:bg-gray-100 hover:text-gray-700"
+                                title="View incident details"
+                              >
+                                <Eye size={15} />
+                              </button>
+
+                              {canModify(i) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEditTarget(i)}
+                                  className="rounded p-1 hover:bg-gray-100 hover:text-gray-700"
+                                  title="Edit incident"
+                                >
+                                  <Pencil size={15} />
+                                </button>
+                              )}
+                              {canDelete(i) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(i)}
+                                  className="rounded p-1 hover:bg-rose-50 hover:text-rose-600"
+                                  title="Delete incident"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -560,6 +580,14 @@ export default function IncidentsPage() {
             </div>
           </div>
         </div>
+      )}
+      {/* ◀ View drawer */}
+      {viewTarget && (
+        <ViewIncidentDrawer
+          incident={viewTarget}
+          canAct={canActOnIncident(viewTarget)}
+          onClose={() => setViewTarget(null)}
+        />
       )}
     </div>
   );
